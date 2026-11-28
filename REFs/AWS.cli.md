@@ -3,12 +3,31 @@
 ## Meta
 
 ```bash
+aws configure list-profiles
+
 # SSO AuthN 
-aws sso login --profile sbx-dev
+aws sso login               # --profile sbx-dev
 # Verify
-aws sts get-caller-identity --profile sbx-dev
+aws sts get-caller-identity # --profile sbx-dev
+```
 
+The statement `aws sso login --profile sbx-dev` 
+DOES NOT activate or assume any IAM role.
+It only authenticates the IAM Identity Center session 
+and caches an access token.
 
+Set the default profile at `~/.aws/config` to a non-admin role.
+All commands not containing `--profile ...` will run as the default profle.
+
+```ini
+[profile default]
+sso_session = sso-01
+sso_account_id = 472158500598
+sso_role_name = PowerUserAccess
+region = us-east-1
+```
+
+```bash
 # Role Manager : Enable/Disable
 aws iam put-account-properties --properties RoleManager/Enabled=true
 aws iam put-account-properties --properties RoleManager/Enabled=false
@@ -16,6 +35,8 @@ aws iam put-account-properties --properties RoleManager/Enabled=false
 # List all AWS Regions : https://docs.aws.amazon.com/global-infrastructure/latest/regions/aws-regions.html
 aws ec2 describe-regions --query "Regions[].RegionName" --output yaml
 ```
+
+
 
 ## EKS
 

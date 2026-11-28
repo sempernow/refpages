@@ -148,7 +148,7 @@
 ## [Git-for-Windows-SDK.txt](./REFs/Git-for-Windows-SDK.txt)
 ## [Git-for-Windows.md](./REFs/Git-for-Windows.md)
 ## [git-host.sh](./REFs/git-host.sh)
-## [git.bundle.mirror.bare.sh](./REFs/git.bundle.mirror.bare.sh)
+## [git.bundle.sh](./REFs/git.bundle.sh)
 ## [git.LearnXinYmin.sh](./REFs/git.LearnXinYmin.sh)
 ## [git.md](./REFs/git.md)
 ## [git.merge.conflict.sh](./REFs/git.merge.conflict.sh)

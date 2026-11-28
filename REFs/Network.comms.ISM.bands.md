@@ -7,7 +7,7 @@ Bands that carry data, IoT signals, and short-range links:
 - **49 MHz** ("**49ers**" band):  
     Used for older **cordless phones**, **baby monitors**, walkie-talkies, and low-power home-built or remote-control devices.
 - **900 MHz** (902–928 **MHz ISM**):   
-    Long-range IoT (such as **LoRa**, **Zigbee**, and **Z-Wave**), cordless phones, and industrial wireless links.
+    Long-range **IoT** (such as **LoRa**, **Zigbee**, and **Z-Wave**), cordless phones, and industrial wireless links.
 - **2.4 GHz** (2.400–2.4835 **GHz ISM**):   
     Widely used for **Wi-Fi**, **Bluetooth**, Bluetooth Low Energy (**BLE**), **Zigbee**, and **cordless** peripherals.
 - **5 GHz** (**U-NII-1** through **U-NII-4**):   

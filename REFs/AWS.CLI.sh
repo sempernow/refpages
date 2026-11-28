@@ -84,6 +84,14 @@ exit
     # config current shell 
         source <(aws configure export-credentials --profile master-admin --format env)
 
+# COMMON
+    profile=master-admin
+    svc=budgets
+    opt=describe-budgets
+    ext=yaml
+    opts=--output $ext --profile $profile
+    aws $svc $opt $opts |tee aws.$svc.$opt.$ext 
+
 # DryRun 
     aws COMMAND ... --dry-run  # as implied; no real effect; very useful
                     --dry-run 2>&1 | grep -v 'DryRun flag'
@@ -179,12 +187,14 @@ exit
     # Create symmetric key
     aws kms create-key --description "My secure master key" --key-usage ENCRYPT_DECRYPT --customer-master-key-spec SYMMETRIC_DEFAULT
 
-    # Create alias
+    # Create alias : DO NOT name "alias/aws/...", which are reserved for AWS-managed keys
     aws kms create-alias --alias-name alias/my-app-key --target-key-id <key-id-or-arn>  
 
-    aws kms list-keys
+    aws kms list-keys --profile $profile
 
-    aws kms list-aliases
+    aws kms list-aliases # All are scoped to an AWS Region
+
+    aws kms get-key-policy --key-id $id --profile $profile 
 
     # Encrypt to binary blob
     aws kms encrypt --key-id alias/my-app-key --plaintext fileb://plaintext.txt --output text --query CiphertextBlob > ciphertext.bin

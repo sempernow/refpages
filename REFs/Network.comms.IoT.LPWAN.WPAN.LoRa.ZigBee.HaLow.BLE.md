@@ -8,6 +8,14 @@
 
 >**Wi-Fi HaLow** is sometimes called a high-throughput LPWAN or long-range Wi-Fi because it bridges the gap; offers LPWAN-like range with faster speeds than LoRaWAN.
 
+## TL;DR
+
+For low-power, low-bandwidth communications:
+
+- Choose **LoRa** for outdoor sensors, farms, smart cities, or large multifamily/commercial buildings where long distance, wall penetration, and minimal gateway count matter most. For a deeper look at building-scale trade-offs, see the DOOR smart-apartment wireless guide.
+- Choose **Zigbee** for dense smart-home setups (lights, switches, sensors) where low per-device cost and a wide selection of devices are priorities.
+- Choose **Z-Wave** for smart locks, security sensors, and rooms with heavy Wi-Fi congestion where sub-GHz reliability and strict certification are worth paying extra for.
+
 ---
 
 # LPWAN (Low-Power Wide-Area Network)
@@ -146,7 +154,7 @@ Example : MM8108 used as Wi-Fi extender
 
 <!-- 
 
-… ⋮ ︙ • ● – — ™ ® © ± ° ¹ ² ³ ¼ ½ ¾ ÷ × ₽ € ¥ £ ¢ ¤ ♻ ⚐ ⚑ ✪ ❤  \ufe0f
+… ⋮ ︙ - ● – — ™ ® © ± ° ¹ ² ³ ¼ ½ ¾ ÷ × ₽ € ¥ £ ¢ ¤ ♻ ⚐ ⚑ ✪ ❤  \ufe0f
 ☢ ☣ ☠ ¦ ¶ § † ‡ ß µ Ø ƒ Δ ☡ ☈ ☧ ☩ ✚ ☨ ☦ ☓ ♰ ♱ ✖  ☘  웃 𝐀𝐏𝐏 🡸 🡺 ➔
 ℹ️ ⚠️ ✅ ⌛ 🚀 🚧 🛠️ 🔧 🔍 🧪 👈 ⚡ ❌ 💡 🔒 📊 📈 🧩 📦 🥇 ✨️ 🔚
 

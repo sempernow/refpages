@@ -41,8 +41,14 @@ exit
     git remote set-url origin host2:$repo.git
     git push --mirror origin 
 
-###############################################
-## BARE : git clone --bare : Use to host a repo
+####################################################
+## BARE : git init --bare : Configure a local origin
+git init --bare ../$(basename $(pwd)).git               # Create bare repo (NAME.git) adjacent to current repo (NAME)
+git remote set-url origin ../$(basename $(pwd)).git     # Set the local bare repo as origin
+git push -u origin --all                                # Push to it
+
+############################################
+## BARE : git clone --bare : host a Git repo
     # Like mirror, but all remote references (push, pull, ...) are purged.
     # - At host2
     git clone --bare host1:$repo.git 
@@ -98,3 +104,10 @@ exit
         git ls-remote git@$host$:/srv/git/repos/$repo.git # List content
         git clone git@$host:/srv/git/repos/$repo.git      # Clone repo from the host (origin)
 
+
+####################################
+## WORKING from bundle as origin ...
+git bundle create ../$(basename $(pwd)).bundle --all    # Run PER COMMIT so subsequent pull has that 
+git remote add origin ../$(basename $(pwd)).bundle      # Document this setup
+git remote set-url --push origin no_push                # Because bundles are read-only
+git remote set-url --delete --push origin no_push       # Remove that
