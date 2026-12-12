@@ -145,12 +145,21 @@ git remote add origin git@$ourHost:$ourAcct/$ourPrj.git
 
 ############################################
 ## MERGE source (feature) into target (main) 
+
+	# Minimal +programmatic : All conflicts resolved by source overwrite target.
+	git checkout master
+	git merge --squash -X theirs $source # PREVENTS the COMMIT; squashes all to STAGING only.
+	git commit -F - <<-'EOF'
+	...
+	EOF
+
+	# Full +manual : Resolve each source/target conflict line-by-line, file-by-file
     git status              # Ensure working dir is clean; no uncommitted changes
     git checkout $target    # Switch to target : MERGE WHILE HERE 
     git pull origin $target # Pull latest changes of target from its remote 
-    git merge $source       # Merge source into target. See below for conflict resolution
-    # Else with squash
-    git merge --squash $source 
+    git merge $source       # Merge source (feat) into target (main). See below for conflict resolution
+    # Else with squash : squash all source commits
+    git merge --squash $source # Squash prevents commit; only stages the changes 
     git commit -m "Merge a squashed $source"
 
         # OPTIONAL : Previews (prior to commit)
@@ -165,30 +174,29 @@ git remote add origin git@$ourHost:$ourAcct/$ourPrj.git
         # OPTIONAL : Show the actual changes that would be merged
         git diff $target..$source
 
-    # Merge (actually) source into target
-    git merge $source 
-        # -s recursive Default merge : Recursively merges branches with complex histories
-        # -X theirs : Polite : Attempts normal merge; selects $source only on conflict
-        # --strategy=theirs : Destroy everything of $target not in $source
-        #
-        vi $a_conflicted_file
-        # Resolve conflicts per file:
-        # <<<<<<< HEAD
-        # your changes from target branch
-        # =======
-        # incoming changes from source branch
-        # >>>>>>> source
-        git add $the_resolved_conflict
-        git commit 
-    # Test normal merge
-    git merge $source
-    # Inspect conflicts...
-    git merge --abort 
+    	# Conflict resolution
+		git merge $source 
+			# -s recursive Default merge : Recursively merges branches with complex histories
+			# -X theirs : Polite : Attempts normal merge; selects $source only on conflict
+			# --strategy=theirs : Destroy everything of $target not in $source
+			#
+			vi $a_conflicted_file
+			# Resolve conflicts per file:
+			# <<<<<<< HEAD
+			# your changes from target branch
+			# =======
+			# incoming changes from source branch
+			# >>>>>>> source
+			git add $the_resolved_conflict
+			git commit 
 
-    # Test -X theirs strategy
-    git merge -X theirs $source
-    # Inspect result...
-    git reset --hard HEAD~1 # Undo last commit (the merge)
+    # Test normal merge
+    git merge $source #... then inspect/resolve conflicts...
+    git merge --abort # Abort the merge
+
+    # Test -X theirs (strategy) merge : source (feat) overwrites target (main)
+    git merge -X theirs $source #... then inspect the pending result
+    git reset --hard HEAD~1 	#... then revert to pre-merge state
 
     # Test -s theirs strategy
     git merge -s theirs $source
