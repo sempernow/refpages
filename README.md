@@ -148,6 +148,7 @@
 ## [Git-for-Windows-SDK.txt](./REFs/Git-for-Windows-SDK.txt)
 ## [Git-for-Windows.md](./REFs/Git-for-Windows.md)
 ## [git-host.sh](./REFs/git-host.sh)
+## [git-in-FIPS-STIG-SELinux-env.md](./REFs/git-in-FIPS-STIG-SELinux-env.md)
 ## [git.bundle.sh](./REFs/git.bundle.sh)
 ## [git.LearnXinYmin.sh](./REFs/git.LearnXinYmin.sh)
 ## [git.md](./REFs/git.md)
