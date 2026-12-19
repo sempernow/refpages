@@ -18,28 +18,58 @@ exit
 
 # INSTALL/UPDATE aws CLI
     # Update
-    aws update
+        # v2.36.0+
+        aws update 
+        # Else
+        curl -fsSL 'https://awscli.amazonaws.com/v2/install.sh' | bash
     # Install
-    # - v1
-    pip install awscli    # Python 2 @ XPC; FAILed at Python 3 @ HTPC
-    pip install awscli --upgrade --user  # Update
-    # - v2
-        # - Linux
-        sudo yum remove awscli
-        curl -fsSL https://awscli.amazonaws.com/v2/install.sh | bash
-        # - Windows 
-        irm https://awscli.amazonaws.com/v2/install.ps1 | iex
-        choco install awscli  # https://chocolatey.org/packages?q=aws 
+        # - v1
+            pip install awscli    # Python 2 @ XPC; FAILed at Python 3 @ HTPC
+            pip install awscli --upgrade --user  # Update
+        # - v2
+            # - Linux
+            sudo yum remove awscli
+            curl -fsSL https://awscli.amazonaws.com/v2/install.sh | bash
+            # - Windows 
+            irm https://awscli.amazonaws.com/v2/install.ps1 | iex
+            choco install awscli  # https://chocolatey.org/packages?q=aws 
 
     # Autocomplete
-
         complete -C aws_completer aws  # command completion; test ... `aws s<TAB>`
 
+
 # CONFIGURE
-    aws configure help                 # command help
-    aws configure list-profiles        # List profiles of ~/.aws/config
-    aws configure list --profile $name # List profile settings
+    aws configure list-profiles        # List all profiles @ ~/.aws/config
+    aws configure list --profile $name # List a profile 
     
+    # ~/.aws
+    #     /config        
+    #     /credentials  
+
+        # ~/.aws/config 
+        # [profile foo-bar]  # convention: NAME-ROLE
+        # region = us-east-1
+        # role_arn = arn:aws:iam::NNNNNNNNNNNN:role/bar
+        # source_profile = foo
+        # mfa_serial = arn:aws:iam::NNNNNNNNNNNN:mfa/foo
+        # duration_seconds =  43200 # 12 hrs; if =< MaxSessionDuration; (1 hr default) 
+
+        # ~/.aws/credentials
+        # [foo]
+        # aws_access_key_id = aZ09...20
+        # aws_secret_access_key = aZ09...40
+
+    # Session Tokens [1hr] @ 
+    # ~/.aws/cache/$_PROFILE_NAME.json
+
+    # Assume Role / MFA 
+    # https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-role.html#cli-configure-role-mfa
+
+    # PROFILEs 
+        aws configure list-profiles 
+
+        aws $svc $cmd $opts --profile $name # Defaults to shell config else to profile "default", if exist
+
     # Get all creds params of current session
     aws configure export-credentials --profile $name --format env
     export AWS_ACCESS_KEY_ID=ASI...
@@ -47,50 +77,19 @@ exit
     export AWS_SESSION_TOKEN=IQo... # This is *not* an (IAM) Access Token
     export AWS_CREDENTIAL_EXPIRATION=2024-01-10T21:13:42+00:00
 
-    # Configure current shell by sourcing those environment variables
-    source <(aws configure export-credentials --profile master-admin --format env)
-    #... overrides/conflicts with any future/refreshed SSO creds: 
+    # Configure current shell : Overrides/Conflicts with SSO/Refresh creds
+    source <(aws configure export-credentials --profile $name --format env)
+    # Unset all
     unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN AWS_CREDENTIAL_EXPIRATION
     
-    # per user & profile
-        ~/.aws
-            /config        
-            /credentials  
-
-        # Session Tokens [1hr] @ 
-        ~/.aws/cache/$_PROFILE_NAME.json
-
-        # Assume Role / MFA 
-        # https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-role.html#cli-configure-role-mfa
-
-    # PROFILEs
-        aws ... --profile foo  # defaults to `default`
-
-        ~/.aws/config 
-        #-----------------------
-        [profile foo-bar]  # convention: NAME-ROLE
-        region = us-east-1
-        role_arn = arn:aws:iam::NNNNNNNNNNNN:role/bar
-        source_profile = foo
-        mfa_serial = arn:aws:iam::NNNNNNNNNNNN:mfa/foo
-        duration_seconds =  43200 # 12 hrs; if =< MaxSessionDuration; (1 hr default) 
-
-        ~/.aws/credentials
-        #----------------------
-        [foo]
-        aws_access_key_id = aZ09...20
-        aws_secret_access_key = aZ09...40
-
-    # config current shell 
-        source <(aws configure export-credentials --profile master-admin --format env)
 
 # COMMON
     profile=master-admin
     svc=budgets
-    opt=describe-budgets
+    cmd=describe-budgets
     ext=yaml
-    opts=--output $ext --profile $profile
-    aws $svc $opt $opts |tee aws.$svc.$opt.$ext 
+    opts="--output $ext --profile $profile"
+    aws $svc $cmd $opts |tee aws.$svc.$cmd.$ext 
 
 # DryRun 
     aws COMMAND ... --dry-run  # as implied; no real effect; very useful
@@ -487,6 +486,40 @@ exit
         #=> Default region name [None]: us-east-1  
         #=> Default output format [None]: json  
         # CAN use `aws configure` to set region (only); i.e., skip creds by leaving blank (ENTER)
+
+    # Stop instance under ASG
+    ASG=ec2-lt-asg-6c29dd3d418bc208a40109b0bb
+    ID=i-0f0dc83a96e05e334
+    export AWS_PROFILE=sbx-dev AWS_REGION=us-east-1
+
+        # 1. Pause health replacement, else ASG will *terminate* on stop (destroying root EBS if default)
+        aws autoscaling suspend-processes --auto-scaling-group-name $ASG \
+            --scaling-processes HealthCheck ReplaceUnhealthy --region $AWS_REGION
+        # 2. Stop the instance
+        aws ec2 stop-instances --instance-ids $ID --region $AWS_REGION
+    
+    # Restart instance and restore ASG normal ops SAFELY
+        # 1. Start the instance and wait for it to be running with both status checks passing
+        aws ec2 start-instances --instance-ids $ID
+        aws ec2 wait instance-status-ok --instance-ids $ID      # takes a few minutes
+
+        # 2. Check how the Auto Scaling group sees it: you want Healthy / InService
+        aws autoscaling describe-auto-scaling-instances --instance-ids $ID \
+            --query 'AutoScalingInstances[0].[HealthStatus,LifecycleState]' --output text
+
+        # 2b. Only if step 2 printed Unhealthy: mark it Healthy
+        aws autoscaling set-instance-health --instance-id $ID --health-status Healthy
+
+        # 3. Turn health checks and replacement back on
+        aws autoscaling resume-processes --auto-scaling-group-name $ASG \
+            --scaling-processes HealthCheck ReplaceUnhealthy
+
+        # 4. Confirm nothing is suspended and no replacement was started
+        aws autoscaling describe-auto-scaling-groups --auto-scaling-group-names $ASG \
+            --query 'AutoScalingGroups[0].[SuspendedProcesses,Instances[].[InstanceId,HealthStatus,LifecycleState]]'
+        aws autoscaling describe-scaling-activities --auto-scaling-group-name $ASG --max-items 2
+
+
     # List regions
         aws ec2 describe-regions \
             --query 'Regions[].[RegionName,Endpoint]' \
