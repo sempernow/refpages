@@ -432,14 +432,17 @@ exit
         repquota $path
 
 # MOUNT FILESYSTEM
+    # The OS mounts a TYPE of file system located on a DEVICE onto a DIRECTORY
+    mount -t TYPE  DEVICE     DIRECTORY
+    mount -t xfs   /dev/sdb1  /mnt/data
 
    # Use mount for TEMPORARY mounts; does NOT survive reboot
         mount # man mount(8) : https://linux.die.net/man/8/mount 
         # To persist, add entry in /etc/fstab (See below)
-        
+
         mount               # Show all existing mounts
         findmnt [SUBJECT]   # Better; info is organized
-   
+    
     # MOUNT ALL (REFRESH) per /etc/fstab settings
         mount -a    # man fstab(5)  
     # UNMOUNT per PARTITION or MOUNT_POINT; e.g., ...
@@ -447,6 +450,7 @@ exit
         umount /mnt/foo 
 
     # SYNTAX
+
         mount -t TYPE DEVICE DIRECTORY      # TYPE (FS); ext3/xfs/ntfs/...
         mount -t TYPE PARTITION MOUNT_POINT # prefer source ID per (immutable) UUID, not per '/dev/...' 
 

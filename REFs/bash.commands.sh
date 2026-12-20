@@ -335,6 +335,10 @@ exit
 
 # STORAGE : BLOCK DEVICEs
     # See 'REF.RHEL.Storage.sh'  
+    
+    # MOUNT : The OS mounts a TYPE of file system located on a DEVICE onto a DIRECTORY 
+    mount -t TYPE  DEVICE     DIRECTORY
+    mount -t xfs   /dev/sdb1  /mnt/data
 
     mount [-t TYPE] [DEVICE DIRECTORY]       # TYPE (FS); ext3/xfs/ntfs/...
     mount [-t TYPE] [PARTITION MOUNT_POINT]  # device per UUID, not '/dev/...' 
