@@ -487,37 +487,38 @@ exit
         #=> Default output format [None]: json  
         # CAN use `aws configure` to set region (only); i.e., skip creds by leaving blank (ENTER)
 
-    # Stop instance under ASG
-    ASG=ec2-lt-asg-6c29dd3d418bc208a40109b0bb
-    ID=i-0f0dc83a96e05e334
-    export AWS_PROFILE=sbx-dev AWS_REGION=us-east-1
+    # EC2 launched by template and having an ASG
+        # Stop instance under ASG
+        ASG=ec2-lt-asg-6c29dd3d418bc208a40109b0bb
+        ID=i-0f0dc83a96e05e334
+        export AWS_PROFILE=sbx-dev AWS_REGION=us-east-1
 
-        # 1. Pause health replacement, else ASG will *terminate* on stop (destroying root EBS if default)
-        aws autoscaling suspend-processes --auto-scaling-group-name $ASG \
-            --scaling-processes HealthCheck ReplaceUnhealthy --region $AWS_REGION
-        # 2. Stop the instance
-        aws ec2 stop-instances --instance-ids $ID --region $AWS_REGION
-    
-    # Restart instance and restore ASG normal ops SAFELY
-        # 1. Start the instance and wait for it to be running with both status checks passing
-        aws ec2 start-instances --instance-ids $ID
-        aws ec2 wait instance-status-ok --instance-ids $ID      # takes a few minutes
+            # 1. Pause health replacement, else ASG will *terminate* on stop (destroying root EBS if default)
+            aws autoscaling suspend-processes --auto-scaling-group-name $ASG \
+                --scaling-processes HealthCheck ReplaceUnhealthy --region $AWS_REGION
+            # 2. Stop the instance
+            aws ec2 stop-instances --instance-ids $ID --region $AWS_REGION
+        
+        # Restart instance and restore ASG normal ops SAFELY
+            # 1. Start the instance and wait for it to be running with both status checks passing
+            aws ec2 start-instances --instance-ids $ID
+            aws ec2 wait instance-status-ok --instance-ids $ID      # takes a few minutes
 
-        # 2. Check how the Auto Scaling group sees it: you want Healthy / InService
-        aws autoscaling describe-auto-scaling-instances --instance-ids $ID \
-            --query 'AutoScalingInstances[0].[HealthStatus,LifecycleState]' --output text
+            # 2. Check how the Auto Scaling group sees it: you want Healthy / InService
+            aws autoscaling describe-auto-scaling-instances --instance-ids $ID \
+                --query 'AutoScalingInstances[0].[HealthStatus,LifecycleState]' --output text
 
-        # 2b. Only if step 2 printed Unhealthy: mark it Healthy
-        aws autoscaling set-instance-health --instance-id $ID --health-status Healthy
+            # 2b. Only if step 2 printed Unhealthy: mark it Healthy
+            aws autoscaling set-instance-health --instance-id $ID --health-status Healthy
 
-        # 3. Turn health checks and replacement back on
-        aws autoscaling resume-processes --auto-scaling-group-name $ASG \
-            --scaling-processes HealthCheck ReplaceUnhealthy
+            # 3. Turn health checks and replacement back on
+            aws autoscaling resume-processes --auto-scaling-group-name $ASG \
+                --scaling-processes HealthCheck ReplaceUnhealthy
 
-        # 4. Confirm nothing is suspended and no replacement was started
-        aws autoscaling describe-auto-scaling-groups --auto-scaling-group-names $ASG \
-            --query 'AutoScalingGroups[0].[SuspendedProcesses,Instances[].[InstanceId,HealthStatus,LifecycleState]]'
-        aws autoscaling describe-scaling-activities --auto-scaling-group-name $ASG --max-items 2
+            # 4. Confirm nothing is suspended and no replacement was started
+            aws autoscaling describe-auto-scaling-groups --auto-scaling-group-names $ASG \
+                --query 'AutoScalingGroups[0].[SuspendedProcesses,Instances[].[InstanceId,HealthStatus,LifecycleState]]'
+            aws autoscaling describe-scaling-activities --auto-scaling-group-name $ASG --max-items 2
 
 
     # List regions

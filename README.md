@@ -49,7 +49,7 @@
 ## [AWS.DynamoDB.txt](./REFs/AWS.DynamoDB.txt)
 ## [AWS.EB.txt](./REFs/AWS.EB.txt)
 ## [AWS.EBS.vs.EFS.md](./REFs/AWS.EBS.vs.EFS.md)
-## [AWS.EC2.txt](./REFs/AWS.EC2.txt)
+## [AWS.EC2.md](./REFs/AWS.EC2.md)
 ## [AWS.ECS.md](./REFs/AWS.ECS.md)
 ## [AWS.Gateways.md](./REFs/AWS.Gateways.md)
 ## [AWS.IAM.txt](./REFs/AWS.IAM.txt)

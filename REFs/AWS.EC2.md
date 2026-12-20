@@ -1,15 +1,109 @@
-EC2
-===
+# EC2 2026
+
+## EC2 Lifespan
+
+When SRE teams model On-Demand EC2 reliability, 
+they typically use **2% to 5% per year per instance **
+as a baseline **for isolated host hardware failure/retirement** 
+--physical servers at data centers backing the hypervisors--
+and layer regional/AZ-level outage probabilities on top of that.
+
+AWS Health stores historical events for 90 days (or longer if you archive them via EventBridge).
+
+Use the **AWS Health** `describe-events` command 
+(note that the Health API endpoint is global and must be queried via `us-east-1`):
+
+```bash
+aws health describe-events \
+  --region us-east-1 \
+  --filter '{
+    "services": ["EC2"],
+    "eventTypeCategories": ["issue"],
+    "eventTypeCodes": [
+      "AWS_EC2_OPERATIONAL_NOTIFICATION",
+      "AWS_EC2_INSTANCE_LOST",
+      "AWS_EC2_DEDICATED_HOST_LOST"
+    ]
+  }'
+```
+
+
+### EC2 SLAs
+
+AWS focuses on MTTR not MTBF, since that is what actually matters to workloads.
+
+- Single-Instance SLA (99.5%). AWS commits to a 99.5% monthly uptime percentage for an individual EC2 instance. 
+    Over a 30-day month (43,200 minutes), this allows for up to 3.6 hours of unavailability before service credits apply.
+    - Downtime allowed: 3.6 hours/month
+- Multi-AZ SLA (99.99%). For workloads running across two or more Availability Zones in the same region, 
+  AWS commits to 99.99% monthly uptime
+  - Downtime allowed: 4.3 minutes/month.
+- Six-Minute Billing Rule. Outside of monthly SLA claims, 
+  AWS automatically waives charges for any single EC2 instance 
+  that is unavailable for more than six minutes within a clock-hour.
+
+
+### EKS `Node`s:
+
+- **EKS Auto Mode**. Nodes launched by EKS Auto Mode have a **21-day maximum lifetime** enforced by AWS, 
+  after which they are automatically cordoned, drained, and replaced with updated AMIs.
+- **Karpenter** (Default TTL). In clusters using Karpenter for autoscaling, 
+  the default `expireAfter` setting on a `NodePool` 
+  terminates and replaces instances after 336 hours (**14 days**).
+- **EKS Control Plane** & **AMI Versions**. 
+  Each Kubernetes minor version on EKS has a **14-month standard support window** 
+  (followed by 12 months of paid extended support). 
+  Even in static, self-managed node groups without automated TTLs, 
+  ***nodes rarely survive longer than a few months*** before being rotated 
+  for EKS-optimized AMI security patches or minor version.
+
+
+### Unscheduled Termination Rate
+
+AWS does not publish an official unscheduled termination rate for On-Demand or Reserved EC2 instances. 
+For Spot Instances, however, AWS reports an average historical interruption rate of less than 5% across all regions and instance types.
+
+#### 1. Spot Instance Interruption Rates (Published Data)
+
+Spot Instances are the only EC2 purchasing model where AWS publicly exposes termination frequency metrics, via the AWS Spot Instance Advisor: 
+- Global Baseline (<5%). Across all AWS Regions and instance families, the historical average monthly interruption rate is <5%.
+- Trailing 30-Day Buckets. AWS groups individual instance types per region into five historical interruption rate brackets over the prior 30 days: <5%, 5–10%, 10–15%, 15–20%, and >20%.
+- 2-Minute Warning. Unlike hardware failures, Spot reclamations are preceded by a two-minute interruption notice via the EC2 Instance Metadata Service (spot/instance-action) and Amazon EventBridge. 
+
+#### 2. On-Demand & Reserved Hardware "Retirements"
+
+For non-Spot instances, AWS rarely terminates an instance without notice unless the underlying physical server suffers an immediate, catastrophic hardware failure. Instead, AWS uses a scheduled retirement workflow.
+- No Aggregate Rate Published. AWS does not disclose what percentage of its fleet experiences hardware degradation or retirement per month.
+- Advance Notice vs. Immediate Loss. When AWS detects irreparable hardware degradation on a host, it posts an event to the AWS Health Dashboard with a scheduled retirement window (typically days to weeks in advance) rather than immediately killing the instance.
+- Root Volume Behavior. When a retirement occurs, EBS-backed instances are stopped (allowing you to restart them on healthy hardware), whereas instance-store-backed instances are permanently terminated. 
+
+#### 3. How to Measure Your Own Fleet's Termination Rate
+
+Because AWS does not publish global On-Demand failure rates, engineering teams track unscheduled terminations internally using **two signals**:
+
+- **CloudWatch** `StatusCheckFailed_System`. Measures underlying AWS infrastructure failures (loss of network, power, or host hardware) separately from OS/kernel panics (StatusCheckFailed_Instance).
+- **AWS Health API** / **EventBridge** (`AWS_EC2_INSTANCE_RETIREMENT_SCHEDULED`). 
+    Tracks the exact frequency of hardware degradation notices across your accounts and regions. 
+
+
+---
+---
+
+# EC2 2020
+
     Amazon Elastic Compute Cloud; virtual server; EC2 Instance is a launched AMI; AMI is the machine's definition/template; AMIs are REGIONAL; cannot be launched from different region, but CAN be copied to another region; resizable compute capacity; attaches to VPC; defaults @ VPC (Network) and Subnet (one AZ, i.e., one Data Center); includes Local Instance Storage, which does NOT survive instance termination; AutoScale; unlimited, to whatever the demand; Free Tier: 735 hrs (per month?) on certain micro instances    
 
     - EC2 Classic MAY allow for EC2 outside VPC  
     - EC2 VPC are always launched inside a VPC  
 
-    On Demand        - fixed rate per hour (sec); no committment
-    Reserved         - 1-3 yr committment; 
-    Spot             - per availability; intance SPIN UP/DOWN per preset-bid price ; 
-                       2-min-NOTICE; client-terminated pays for hour; AWS-terminated hour is free
-    Dedicated Hosts  - HW EC2 Server; existing server-bound SW license (reused)
+    On Demand           Fixed rate per second; no committment/
+    Reserved            Commitment options of 1-3 yr.
+    Spot                Per availability;
+                        Intance(s) spin up/down per preset bid price; 
+                        Terminatino notice is 2 minutes; 
+                        Client-initiated termination results in client paying for +1 hour; 
+                        AWS-terminated hour has no added cost.
+    Dedicated Hosts     HW EC2 Server; existing server-bound SW license (reused)
 
     AWS EC2    http://docs.aws.amazon.com/AWSEC2/latest/UserGuide/concepts.html    
     Wikipedia  https://en.wikipedia.org/wiki/Amazon_Elastic_Compute_Cloud    
@@ -23,7 +117,6 @@ EC2
             Equivalent to rebooting an OS; instance remains on same host (hardware); maintains public DNS name, private IP address, and any data on instance store volume(s); typically takes a few minutes, but varies per instance configuration.    
         TERMINATE     
             A normal shutdown is performed, then EBS volume(s) are DELETED, EXEPT those with `deleteOnTermination` attribute set to `false`, then instance itself is deleted; EIP dissassociated; is permanent and unrecoverable.    
-
 
     # EC2 Instance Families 2019  https://www.cloudhealthtech.com/blog/aws-instance-types-and-comparison
 
@@ -464,7 +557,7 @@ Launch EC2 (Generic)
 
 CREATE NAT Server    
 =================
-    (See REF.AWS.VPC.txt)
+    (See AWS.VPC.txt)
 
 Key Pair (Create and Download)  
 ==============================
@@ -542,7 +635,7 @@ CREATE NodeJS Server
     EC2 > Launch Instance    
         Get/Create AMI having Node.js, AWS Node.js SDK, Express, Git     
         "Advanced Details" > "User data"  
-            (See Node.js example @ 'REF.AWS.CLI.txt')
+            (See Node.js example @ 'AWS.CLI.txt')
 
 FileZilla (SFTP)  
 ================
