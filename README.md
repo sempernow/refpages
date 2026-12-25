@@ -414,6 +414,7 @@
 ## [swarm.stack-deploy-n.sh](./REFs/swarm.stack-deploy-n.sh)
 ## [swarm.stack-deploy.sh](./REFs/swarm.stack-deploy.sh)
 ## [Tech.Stacks.md](./REFs/Tech.Stacks.md)
+## [Terraform.containerized.tf.sh](./REFs/Terraform.containerized.tf.sh)
 ## [Terraform.md](./REFs/Terraform.md)
 ## [text.svg](./REFs/text.svg)
 ## [Time.go](./REFs/Time.go)

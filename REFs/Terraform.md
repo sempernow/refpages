@@ -2,9 +2,106 @@
 
 ## TL;DR
 
+Terraform code is per "provider" AKA (cloud) vendor.
+
 - Transform IaC code into a provider's API requests.
-- Modules per provider (cloud vendor)
-    - Work must be repeated for each provider.
+- Modules per provider.
+
+---
+
+# Terraform `1.17.n`
+
+One-time setup per workstation (WSL2or Linux), create **a centralized `plugin-cache` directory**. 
+It contains large (nnn MB) files per Provider and target OS:
+
+```bash
+mkdir -p ~/.terraform.d/plugin-cache
+```
+
+And declare that path at `~/.terraformrc`
+
+```ini
+plugin_cache_dir = "$HOME/.terraform.d/plugin-cache"
+disable_checkpoint = true
+```
+
+With that configured, running "`terraform init`" in any project folder will generate a symlink to that plugin cache under its per-project `.terraform` folder. For example:
+
+
+Run Terraform containerized (`hashicorp/terraform:1.17.3`).
+
+See [`tf.sh`](./Terraform.containerized.tf.sh)
+
+```bash
+aws sso login --profile sbx-dev   # once per session
+bash tf.sh init
+bash tf.sh plan
+bash tf.sh apply -var 'app_title=EC2/ASG Test Site' -var 'app_message=Welcome!'
+bash tf.sh output
+bash tf.sh destroy
+
+```
+
+## Manage Pre-existing Infra (Terraform 1.5+)
+
+### `import {...}` 
+
+To bring existing infrastructure under Terraform management without destroying it, use configuration-driven `import` blocks paired with automatic code generation 
+
+```bash
+terraform plan -generate-config-out=generated.tf
+```
+
+Running `terraform init` is always safe and never touches live resources. 
+Destruction happens during `terraform apply` when your HCL configuration does not match the actual cloud resource, or when Terraform does not know the resource already exists in its state file.
+
+
+### Workflow 
+
+#### 1. Initialize your working directory. 
+
+Create a basic provider block (e.g., `aws`, `azurerm`, or `google`) and run `terraform init` to download the provider plugins.
+
+#### 2. Define an `import` block. 
+
+Create a file named `imports.tf` and specify the cloud resource's unique ID and the Terraform address you want to assign it:
+
+```hcl
+import {
+  to = aws_s3_bucket.existing_bucket
+  id = "my-production-bucket-name"
+}
+```
+
+#### 3. Generate the matching HCL configuration. 
+
+Run terraform plan with the `-generate-config-out` flag:
+
+```bash
+terraform plan -generate-config-out=generated.tf
+```
+
+#### 4. Inspect the plan for drift or replacement. 
+
+Check the terminal output carefully before applying:
+    - Safe: Plan: 1 to import, 0 to add, 0 to change, 0 to destroy.
+    - Warning (-/+ or ~): Sometimes generated code includes read-only defaults or null attributes that trigger an in-place update or a destroy-and-replace. Open `generated.tf`, prune unnecessary default arguments, and re-run terraform plan until it shows 0 to change, 0 to destroy.
+
+#### 5. Apply the import. 
+
+Run `terraform apply`. Terraform writes the existing resource 
+into your `terraform.tfstate` file without modifying the live infrastructure.
+
+
+#### 6. Clean up. 
+
+Move the cleaned-up resource blocks from `generated.tf` 
+into your main configuration files (like `main.tf`), 
+and optionally delete `imports.tf`.
+
+---
+
+# Terraform `1.0.n`
 
 Workflow:
 
@@ -89,13 +186,13 @@ terraform show
 
 ## Install 
 
-#### @ Windows / MINGW64 / Cygwin
+### @ Windows / MINGW64 / Cygwin
 
 ```shell
 choco install terraform
 ```
 
-#### @ Linux / WSL
+### @ Linux / WSL
 
 [Terraform Releases](https://releases.hashicorp.com/terraform/)
 
@@ -115,7 +212,7 @@ sudo chmod 775 /usr/bin/terraform
 terraform -version
 ```
 
-#### Dockerize
+### Containerize (Terraform `1.0.n`)
 
 - @ `./terraform-dockerized`
     - [`Makefile`](terraform-dockerized/Makefile)
@@ -123,47 +220,44 @@ terraform -version
 
 This allows for ad-hoc commands from host shell, or persistent bash session in the container; both are configured to the host, and bind-mount both `$HOME` (for terraform cache directory) and the __delcared workspace__ (`TF_WORKSPACE`). Both Ubuntu (`224MB`) and Alpine (`87MB`) versions are tested and operational.
 
-Do not use `hashicorp/terrform` image from Docker Hub:
+UPDATE @ `hashicorp/terraform:1.17.3` : See [`tf.sh`](./tf.sh)
 
-```bash
-docker run --rm -v $PWD:/workspace -w /workspace hashicorp/terraform init
-```
-- Whatever the image is using for `$HOME` etal is a well kept secret (ZERO documentation), so subsequent commands (`plan`, `apply`) fail due to lack of credentials.
-- [Can muck with it](https://www.mrjamiebowman.com/software-development/docker/running-terraform-in-docker-locally/)
 
-##### Plugin Cache Directory
+## Plugin Cache Directory [Configuration](https://www.terraform.io/docs/cli/config/config-file.html) 
 
-Set a centralized directory for the (`N00 MB`) plugin(s) cache (per _Provider_, per OS) at &hellip;
-
-```shell
-mkdir %APPDATA%\terraform.d\plugin-cache
-mkdir C:\HOME\.terraform.d\plugin-cache
-```
+Create **a centralized `plugin-cache` directory**. 
+It contains large (nnn MB) files per Provider and target OS:
 
 ```bash
 mkdir -p ~/.terraform.d/plugin-cache
 ```
 
-##### [Config](https://www.terraform.io/docs/cli/config/config-file.html) 
+And declare that path at `~/.terraformrc`
 
-To reference the `plugin-cache` directory
+```ini
+plugin_cache_dir = "$HOME/.terraform.d/plugin-cache"
+disable_checkpoint = true
+```
 
-- `%APPDATA%\terraform.rc` (Win)
-- `~/.terraformrc` (Linux/MINGW64/WSL)
+With that configured, running "`terraform init`" in any project folder will generate a symlink to that plugin cache under its per-project `.terraform` folder. For example:
+
+```bash
+☩ terraform init
+...
+☩ tree .terraform
+.terraform
+└── providers
+    └── registry.terraform.io
+        └── hashicorp
+            └── aws
+                └── 6.75.0
+                    └── linux_amd64 -> /c/HOME/.terraform.d/plugin-cache/registry.terraform.io/hashicorp/aws/6.75.0/linux_amd64
+```
+
 
 ```conf
 plugin_cache_dir   = "$HOME/.terraform.d/plugin-cache"
 disable_checkpoint = true
-```
-
-~~UPDATE 2021-06-30 @ `v0.13+`:~~
-
-Symlinks are unreadable by terraform at WSL. ([NTFS Reparse Point](https://en.wikipedia.org/wiki/NTFS_reparse_point))
-
-```shell
-mkdir %APPDATA%\terraform.d\plugin-cache
-symlink.bat d C:\HOME\.terraform.d %APPDATA%\terraform.d
-symlink.bat h %APPDATA%\terraform.rc C:\HOME\.terraformrc
 ```
 
 
@@ -213,7 +307,7 @@ terraform refresh
 terraform destroy
 ```
 
-#### `/.terraform` dir
+### `/.terraform` dir
 
 Everything therein is cache. Build per declarations in the `*.tf` file(s) upon `init` command; deletable. 
 
@@ -267,7 +361,7 @@ Everything therein is cache. Build per declarations in the `*.tf` file(s) upon `
         echo "Imported variable :: dept: ${dept}"
         ```
 
-## CLI :: `terraform import <RSRC_TYPE>.<RSRC_NAME> <ID>`
+## CLI :: `terraform import <RSRC_TYPE>.<RSRC_NAME> <ID>` (`v1.0.n`) 
 
 Terraform can import per resource _address_ (`TYPE.NAME`); ___state___, but not configuration. Thus the need for `terraforming` and such utilities to "export" from infra providers into Terraform config files (`.tf`). Terraform (`plan`/`apply`) functions relative to its knowledge of infra state (`terraform.tfstate`; a JSON file). So, if state (`.tfstate`) of a resource is unknown, then  `plan`/`apply` commands, for example, (try to) add it per resource declarations (`.tf`) even though it already exists (as infrastructure at the provider).
 

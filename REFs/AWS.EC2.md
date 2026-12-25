@@ -1,4 +1,147 @@
-# EC2 2026
+# EC2 Topics : 2026
+
+## Secure SSH access to EC2 Instance
+
+Both SSM SM and and EICE provide AWS CLI access methods.
+
+### SSM SM (AW**S** **S**ystems **M**anager **S**ession **M**anager)
+
+Supports both browser-based console and AWS CLI. Using the CLI requires AWS CLI version 1.16.12 or higher, and the **Session Manager plugin** must be installed locally. The command format is:
+
+```bash
+ec2=i-xxxxxxxxxxxxxxxxx
+aws ssm start-session --target $ec2
+```
+
+#### Prerequisite:
+
+To use SSM SM at AWS CLI (`aws ssm`), 
+the **Session Manager plugin** must be installed locally:
+
+@ Debian/Ubuntu
+
+```bash
+curl "https://s3.amazonaws.com/session-manager-downloads/plugin/latest/ubuntu_64bit/session-manager-plugin.deb" -o "session-manager-plugin.deb"
+sudo dpkg -i session-manager-plugin.deb
+```
+
+
+### Other Options:
+
+1. **EC2 Instance Connect**:   
+    This is the closest alternative;
+    users inject their own public keys via IAM, **valid for 60 seconds**, 
+    with no shared private keys.
+2. **Bastion host + short-lived SSH certificates**:  
+    Use a small bastion host (hardened according to STIG) combined with SSH certificate authentication (CA-signed), with certificates having short validity periods (hours), avoiding long-term distribution of static public keys.
+3. **IaC-managed public key distribution**:  
+    If you must use static key pairs, Terraform only imports each member's public key, private keys are held by members themselves, and departure procedures include removing the corresponding public key from all instances' `authorized_keys`.
+
+### EC2 Instance Connect
+
+Also supports both console and CLI.   
+
+```bash
+# Get EC2 Instance ID by its Name (Tag) value
+name='test-ssh-access'
+ec2="$(aws ec2 describe-instances \
+  --filters "Name=tag:Name,Values=$name" \
+  --query "Reservations[*].Instances[*].InstanceId" \
+  --output text)"
+echo $ec2 # i-07fc631f7aa1acab8
+
+```
+
+CLI usage is divided into two scenarios:
+
+#### Scenario 1: Use IAM Role
+
+More secure than standard SSH.   
+No static PKI required. 
+
+>AWS generates a single-use SSH key pair on the fly, pushes the public key to the instance metadata for 60 seconds, and discards it. 
+
+**Method 1**: **Connect directly** *over public internet*:
+
+```bash
+# EC2 Instance Connect
+aws ec2-instance-connect ssh --instance-id $ec2 # Else by --instance-ip 
+```
+
+**Method 2**: **Connect via** "`--connection-type`" **EICE** (**E**C2 **I**nstance **C**onnect **E**ndpoint) over VPC:
+
+```bash
+# Get subnet of target EC2 instance
+subnet="$(aws ec2 describe-instances \
+  --instance-ids $ec2 \
+  --query 'Reservations[0].Instances[0].SubnetId' \
+  --output text)"
+echo $subnet
+
+# Create the endpoint (EICE) in that subnet
+aws ec2 create-instance-connect-endpoint --subnet-id $subnet
+
+# Get status of EICE
+EIC_ID="$(aws ec2 describe-instance-connect-endpoints \
+  --filters Name=subnet-id,Values=$subnet \
+  --query 'InstanceConnectEndpoints[0].InstanceConnectEndpointId' \
+  --output text
+)"
+echo $EIC_ID
+
+# Monitor status : Expect "create-in-progress" UNTIL "create-complete" OR "create-failed"
+while true; do
+  EIC_STATE=$(aws ec2 describe-instance-connect-endpoints \
+    --instance-connect-endpoint-ids "$EIC_ID" \
+    --query 'InstanceConnectEndpoints[0].State' \
+    --output text)
+
+  echo "$EIC_STATE"
+
+  case "$EIC_STATE" in
+    create-complete) break ;;
+    create-failed) echo "EIC creation failed" >&2; exit 1 ;;
+  esac
+  sleep 30 # Takes ~ 5 minutes
+done
+
+# Use 
+aws ec2-instance-connect ssh --instance-id $ec2 --connection-type eice
+```
+- **AWS EICE** is an identity-aware TCP proxy that lets you securely connect to private EC2 instances and other VPC resources without needing a public IP address, a bastion host (jump box), or an Internet Gateway.
+
+#### Scenario 2: Use Personal PKI 
+
+Use your own SSH key (***most common***).  
+Allows only types **RSA** (2048 or 4096 bits) and **ED25519**
+
+Provision PKI using aws EC2 Instance Connect, 
+then connect with a standard SSH client:
+
+```bash
+# OpenSSH : Create the key pair
+key=~/.ssh/aws-gd9-org-common
+ssh-keygen -t ed25519 -C "$(id -un)@$(hostname)" -N '' -f $key
+
+# AWS : Push public key to the instance
+aws ec2-instance-connect send-ssh-public-key \
+  --instance-id $ec2 \
+  --instance-os-user ec2-user \
+  --ssh-public-key file://$key.pub
+
+# AWS : Get public IPv4 of instance 
+ip="$(aws ec2 describe-instances \
+  --instance-ids $ec2 \
+  --query "Reservations[*].Instances[*].PublicIpAddress" \
+  --output text
+)"
+echo $ip
+
+# OpenSSH : Launch the SSH session
+ssh -i $key ec2-user@$ip
+```
+
+---
 
 ## EC2 Lifespan
 
@@ -87,9 +230,8 @@ Because AWS does not publish global On-Demand failure rates, engineering teams t
 
 
 ---
----
 
-# EC2 2020
+# EC2 Topics : 2020
 
     Amazon Elastic Compute Cloud; virtual server; EC2 Instance is a launched AMI; AMI is the machine's definition/template; AMIs are REGIONAL; cannot be launched from different region, but CAN be copied to another region; resizable compute capacity; attaches to VPC; defaults @ VPC (Network) and Subnet (one AZ, i.e., one Data Center); includes Local Instance Storage, which does NOT survive instance termination; AutoScale; unlimited, to whatever the demand; Free Tier: 735 hrs (per month?) on certain micro instances    
 
