@@ -487,6 +487,105 @@ exit
         #=> Default output format [None]: json  
         # CAN use `aws configure` to set region (only); i.e., skip creds by leaving blank (ENTER)
 
+    # Get instance ID by its Name (Tag) value
+        name='test-ssh-access'
+        ec2="$(aws ec2 describe-instances \
+        --filters "Name=tag:Name,Values=$name" \
+        --query "Reservations[*].Instances[*].InstanceId" \
+        --output text)"
+        echo $ec2
+
+    # Get public IPv4 of instance
+        ip="$(aws ec2 describe-instances \
+        --instance-ids $ec2 \
+        --query "Reservations[*].Instances[*].PublicIpAddress" \
+        --output text
+        )"
+        echo $ip
+
+    # Secure SSH access to EC2 Instance
+
+        # SSM SM (AW**S** **S**ystems **M**anager **S**ession **M**anager) : NOT AVAILABLE in us-iso-* regions
+            ec2=i-xxxxxxxxxxxxxxxxx
+            aws ssm start-session --target $ec2
+                # Prerequisite: Session Manager plugin must be installed locally:
+                curl "https://s3.amazonaws.com/session-manager-downloads/plugin/latest/ubuntu_64bit/session-manager-plugin.deb" -o "session-manager-plugin.deb"
+                sudo dpkg -i session-manager-plugin.deb
+
+        # EC2 Instance Connect
+        
+            # Get EC2 Instance ID by its Name (Tag) value
+            name='test-ssh-access'
+            ec2="$(aws ec2 describe-instances \
+            --filters "Name=tag:Name,Values=$name" \
+            --query "Reservations[*].Instances[*].InstanceId" \
+            --output text)"
+            echo $ec2 # i-07fc631f7aa1acab8
+
+            # Scenario 1: Use IAM Role : More secure than standard SSH; No static PKI required. 
+
+                # Method 1: Connect directly over public internet:
+                    aws ec2-instance-connect ssh --instance-id $ec2 # Else by --instance-ip 
+
+                # Method 2: Connect via `--connection-type`" EICE (EC2 Instance Connect Endpoint) over VPC:
+                    # 1. Get subnet of target EC2 instance
+                    subnet="$(aws ec2 describe-instances \
+                    --instance-ids $ec2 \
+                    --query 'Reservations[0].Instances[0].SubnetId' \
+                    --output text)"
+                    echo $subnet
+                    # 2. Create the endpoint (EICE) in that subnet
+                    aws ec2 create-instance-connect-endpoint --subnet-id $subnet
+                    # 3. Get status of EICE creation
+                    EIC_ID="$(aws ec2 describe-instance-connect-endpoints \
+                    --filters Name=subnet-id,Values=$subnet \
+                    --query 'InstanceConnectEndpoints[0].InstanceConnectEndpointId' \
+                    --output text
+                    )"
+                    echo $EIC_ID
+                    # 4. Monitor status : Expect "create-in-progress" UNTIL "create-complete" OR "create-failed"
+                    while true; do
+                    EIC_STATE=$(aws ec2 describe-instance-connect-endpoints \
+                        --instance-connect-endpoint-ids "$EIC_ID" \
+                        --query 'InstanceConnectEndpoints[0].State' \
+                        --output text)
+                    echo "$EIC_STATE"
+                    case "$EIC_STATE" in
+                        create-complete) break ;;
+                        create-failed) echo "EIC creation failed" >&2; exit 1 ;;
+                    esac
+                    sleep 30 # Takes ~ 5 minutes
+                    done
+                    # 5. Use 
+                    aws ec2-instance-connect ssh --instance-id $ec2 --connection-type eice
+
+                    # EICE Teardown 
+                    aws ec2 delete-instance-connect-endpoint --instance-connect-endpoint-id $EIC_ID
+                    
+            # Scenario 2: Use Personal PKI 
+                # Use your own SSH key (***most common***).  
+                # Allows only types **RSA** (2048 or 4096 bits) and **ED25519**
+                # Provision PKI using aws EC2 Instance Connect, 
+                # then connect with a standard SSH client:
+
+                # 1. OpenSSH : Create the key pair
+                key=~/.ssh/aws-gd9-org-common
+                ssh-keygen -t ed25519 -C "$(id -un)@$(hostname)" -N '' -f $key
+                # 2. AWS : Push public key (type RSA or ED25519 only) to the instance
+                aws ec2-instance-connect send-ssh-public-key \
+                --instance-id $ec2 \
+                --instance-os-user ec2-user \
+                --ssh-public-key file://$key.pub
+                # 3. AWS : Get public IPv4 of instance 
+                ip="$(aws ec2 describe-instances \
+                --instance-ids $ec2 \
+                --query "Reservations[*].Instances[*].PublicIpAddress" \
+                --output text
+                )"
+                echo $ip
+                # 4. OpenSSH : Launch the SSH session
+                ssh -i $key ec2-user@$ip
+
     # EC2 launched by template and having an ASG
         # Stop instance under ASG
         ASG=ec2-lt-asg-6c29dd3d418bc208a40109b0bb
@@ -531,12 +630,9 @@ exit
             --query 'AvailabilityZones[].[ZoneName]' \
             --output 'text'
 
-    # EIPs (Elastic IPs) : ID of EC2 instance, and its IP
+    # List EIPs (Elastic IPs) : ID of EC2 instance, and its IP
         aws ec2 describe-addresses  --query "Addresses[*].{ID:InstanceId,IP:PublicIp}" --output text
         
-        i-085c0ad6b1fa8648c     34.206.99.48
-        i-02c1bff2a19d52222     35.171.56.124
-
     # Attach IGW to VPC (yeah, here) 
         aws ec2 attach-internet-gateway --vpc-id "vpc-0413d21389a2102de" --internet-gateway-id "igw-008e247b9557b4ba2" --region us-east-1
     # Security Groups (SG)
