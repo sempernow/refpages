@@ -7,7 +7,7 @@ exit
 # v4.3+ implements an OSI layer 2/3 TUN-based VPN
 
 # SSH : Secure Shell 
-# an OpenSSH utility; Network-level (Layer 3)    
+# an OpenSSH utility; Application-layer protocol (Layer 7) over TCP    
 #   CLIENT: local machine; ssh user's machine
 #   SERVER: remote machine; host, yet has per-client config too. 
 
@@ -24,7 +24,7 @@ man ssh_config
             ssh -T -i ~/.ssh/gitlab git@gitlab.com # -T to DISABLE tty/pty allocation.
             ## Manage per-host connections DECLARATIVELY at ~/.ssh/config : man ssh_config
                 # Host foo
-                #   HostName 10.111.0.101 www.foo.org foo.org 
+                #   HostName 10.111.0.101 # One name or IP only; aliases go at Host 
                 #   User u1003
                 #   CheckHostIP yes
                 #   Port 2222
@@ -32,24 +32,24 @@ man ssh_config
             ## Thereafter simply:
             ssh foo
 
-        # Generate key pair : Default type (-t) is 'rsa' : No passphrase prompt (-N '')
+        # Generate key pair : Default type (-t) is 'ed25519' (OpenSSH 9.5+), else 'rsa' : No passphrase prompt (-N '')
             # Instead of using default key names (id_rsa, id_ecdsa, id_ed25519),
                 # Use a naming convention that allows for *rotations per context* (domain, account)
                 # E.g., ~/.ssh/local_$(id -un) for a key to all hosts on an RFC1918 (local) network:
                 key=~/.ssh/${target_host}_$account # Limits blast radius to this context.
 
-            # Default : Generates an ED25519 pair at ~/.ssh/id_ed25519 
+            # Default (OpenSSH 9.5+) : Generates an ED25519 pair at ~/.ssh/id_ed25519 
                 ssh-keygen # Queries for target location (verify[,overwrite]) and passphrase
             # Elliptical
-                # Use ed25519 variant; best, though *not yet* FIPS-compliant
+                # Use ed25519 variant; best. FIPS 186-5 (2023) includes it, yet RHEL 9 FIPS mode does *not* allow it.
                 ssh-keygen -t ed25519 -C "$(id -un)@$(hostname)" -N '' -f $key_path
                 # Else use ECDSA; NIST-approved & FIPS compliant (Note ECDSA bits options: 256, 384 or 521)
                 ssh-keygen -t ecdsa -b 521 -C "$(id -un)@$(hostname)" -N '' -f $key_path
-            # RSA : use bit length option with at least 2048 (OpenSSL default) else 4096
+            # RSA : use bit length option with at least 2048 (ssh-keygen default is 3072) else 4096
                 ssh-keygen -t rsa -b 2048 -C "$(id -un)@$(hostname)" -N '' -f $key_path 
 
             # Re(Set) key's passphrase (local security)
-                ssh-keygen -p -P $old -P $new -f $key_path 
+                ssh-keygen -p -P $old -N $new -f $key_path 
             # Re(Set) key's comment : user's email address or $(id -un)@$(hostname)
                 ssh-keygen -c -C "$(id -un)@$(hostname)" -f $key_path
 
@@ -62,7 +62,9 @@ man ssh_config
             ssh-copy-id -i $key_path ${user}@$host
 
         # @ PUSH KEY TO HOST (ssh-copy-id) SECURELY 
-            # 1. List FPRs of host : scan a host's key(s) and print the fingerprint(s)
+            # 1. List FPRs of host : scan a host's key(s) and print the fingerprint(s).
+                # The scan itself is UNauthenticated, so mitigates MITM only if its FPRs are verified out-of-band,
+                # e.g., at the host's console: ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
                 ssh-keyscan $host 2>/dev/null |ssh-keygen -lf -
             # 2. Push key on query ONLY IF host CLAIM VALIDATES AGAISNT the SCAN above (1).
                 ssh-copy-id -i $key_path ${user}@$host
@@ -77,7 +79,7 @@ man ssh_config
                 # 256 SHA256:MBJ9WyUc/yQp9AIR4NQhRREdL93JTmEozv+ur/SYV84 192.168.0.79 (ED25519)
                 # 256 SHA256:bbD7uhL/UOszb8g3r/nv/qcA2iEsuiIqAbp2PdZMbz4 192.168.0.79 (ECDSA)
                 # 3072 SHA256:UVcGRWmd1VbVWjqleuOIgC6M/O86cNlpLowi3otzZ/g 192.168.0.79 (RSA)
-            # 2. Connect to host : This mitigates MITM-type attacks
+            # 2. Connect to host : This mitigates MITM-type attacks only if scan (1) was verified out-of-band
                 # VALIDATE host's claim against keys scan on query 
                 ssh -i ~/.ssh/vm_common ${user}@$host 
                 # Example response: 
@@ -104,14 +106,14 @@ man ssh_config
             ssh ... /bin/bash -s < /path/to/local/script.sh "$local_foo" "\$remote_foo"
             #... This scheme writes nothing to remote filesystem.
             # For other interpreters, ...
-            ssh ... /usr/bin/python3 -s < /local/path/to/script.py
+            ssh ... /usr/bin/python3 - < /local/path/to/script.py
 
     # SCP : Secure Copy  https://en.wikipedia.org/wiki/Secure_copy
         scp # Secure Copy per ssh(1)
             -C      # Compress during transfer
             -i      # ssh identity file
             -o      # ssh(1) options
-            -p      # Preserve mtime 
+            -p      # Preserve mtime, atime and mode 
             -q      # Quiet (sans progress)
             -r      # Recursive copy; else ignores all files under any directory
             -T      # Disable strict filename checking; mitigate (per distro) file-handling quirks.
@@ -129,20 +131,21 @@ man ssh_config
             scp -pr ./foo/* ${user}@${host}:~  # Push CONTENT of local DIR, ./foo, to ~/    @ host.
 
     # SFP : Secure FTP (SFTP)  https://en.wikipedia.org/wiki/SSH_File_Transfer_Protocol
-        sfp ; scp2 
+        sftp ; scp2 
 
     # SSH : Scheme
-        # Authentication Token is generated and sent to server by client upon session login/connect; 
-        #   encrypted using the user's (client) private key (identity file; -i); 
-        #   if server can decrypt using user's public key, 
-        #   found @ ~/.ssh/authorized_keys/, then user is authentic[ated]. 
+        # A signature is generated and sent to server by client upon session login/connect; 
+        #   made with the user's (client) private key (identity file; -i); 
+        #   if server can verify it using user's public key, 
+        #   found @ ~/.ssh/authorized_keys, then user is authentic[ated]. 
         # Server validation is ASSUMED. So, ON FIRST CONNECT, 
         # server's fingerprint (fpr) is displayed with a warning
         # lest by `ssh -o StrictHostKeychecking=no ...`;
-        # if client accepts, then server fpr is ADDED to client's ~/.ssh/known_hosts (file). 
+        # if client accepts, then server's public key is ADDED to client's ~/.ssh/known_hosts (file). 
 
     # CONFIGURATION paths
-        /etc/ssh_config  # sshd; system-wide config
+        /etc/ssh/sshd_config # sshd; system-wide config
+        /etc/ssh/ssh_config  # ssh; system-wide config
         ~/.ssh/config    # ssh; per-user config
 
         # OWNER/PERMISSIONS REQUIRED by SSH (ssh, sshd), so set @ ALL MACHINEs:
@@ -157,16 +160,16 @@ man ssh_config
         # SELinux Contexts 
         restorecon -Rv ~/.ssh 
 
-    # KNOWN-HOSTS file : stores host fingerprints (FPRs)
-        # FPR of the remote host (SSH server) is added per user input at user query on 1st connect,
-        # so validate its claim (mitigate MITM attacks) against a ssh-keyscan executed beforehand.
+    # KNOWN-HOSTS file : stores host public keys
+        # Public key of the remote host (SSH server) is added per user input at user query on 1st connect,
+        # so validate its claim (mitigate MITM attacks) against FPRs obtained out-of-band; a ssh-keyscan is itself open to MITM.
         # Run: `ssh-keyscan $host 2>/dev/null |ssh-keygen -lf -` just prior to first connect.
         ~/.ssh/known_hosts
 
     # AUTHORIZED KEYS (@ remote/host) file; contains PUBLIC keys of clients;    
         ~/.ssh/authorized_keys 
         # OR
-        ~/etc/.ssh/authorized_keys 
+        ~/etc/.ssh/authorized_keys # Only if AuthorizedKeysFile (sshd_config) is set so 
          # @ router; AC66U [Merlin]
         /tmp/home/root/.ssh/authorized_keys 
 
@@ -178,7 +181,7 @@ man ssh_config
     # FINGERPRINT (fpr)
         # Show fingerprints of a host's keys gathered from a scan
         # Public and private keys (of a pair) have the SAME fpr.
-        # RUN THIS prior to 1st connect : validate host's claim against it.
+        # RUN THIS prior to 1st connect : validate host's claim against it (once verified out-of-band).
             ssh-keyscan $host |ssh-keygen -lf -             # Includes host-response text
             ssh-keyscan $host 2>/dev/null |ssh-keygen -lf - # Sans 
         # Git host user's FPRs 
@@ -195,11 +198,11 @@ man ssh_config
                 # [{id: number, title: string, created_at: string, expires_at : string, last_used_at: string, key: string, usage_type: string}]
 
         # RUN THIS on any subsequent connection to validate
-            # Default hash AKA "Encryption" (-E) shown is SHA256 
+            # Default fingerprint hash (-E) shown is SHA256 
             # -v to include a visual (graphic) too.
             ssh-keygen [-E md5] -lvf ~/.ssh/known_hosts    
 
-        # E.g., Show fingerprint of a key, in the old MD5 format (GitHub uses that)
+        # E.g., Show fingerprint of a key, in the old MD5 format (GitHub now publishes SHA256)
             ssh-keygen [-E md5] -lf ~/.ssh/github_rsa.pub    
 
         # @ Host : SSHFP Record (Secure Shell fingerprint record )
@@ -228,7 +231,7 @@ man ssh_config
         # BYOC (Bring your own creds)
         ssh -i ${key_path} ${user}@${hostname_OR_ip} #... e.g., ...
         ssh -i ~/.docker/machine/machines/${_VM}/id_rsa ubuntu@kvpairs.com
-        #... If `-i ...` is ommitted, then ALL KEYS @ ~/.ssh/ are tried,
+        #... If `-i ...` is ommitted, then keys of ssh-agent and those of DEFAULT NAMES @ ~/.ssh/ (id_rsa, id_ecdsa, id_ed25519, ...) are tried,
         #    unless $user@$host matches a configuration @ ~/.ssh/config .
 
         # @ public key @ ~/.ssh/config
@@ -243,8 +246,8 @@ man ssh_config
             'Permission denied (publickey).' # See PERMISSIONS section
 
         # options; overrides those of default config 
-            -i KEY_PATH         # identity file; defaults: ~/.ssh/id_rsa @ ssh-v.2
-            -v[v[v[v]]]         # Verbosity (level)
+            -i KEY_PATH         # identity file; defaults: ~/.ssh/id_rsa, id_ecdsa, id_ecdsa_sk, id_ed25519, id_ed25519_sk
+            -v[v[v]]            # Verbosity (level); maximum is 3
             -F CONFIG_FILE      # use specified config file instead of defaults.
             
             -G  # print configuration (per host) and exit; no connection made
@@ -281,9 +284,10 @@ man ssh_config
                     ssh -CfNR 8080:internal-wiki.corp:80 user@remote
                     # remote:8080 → your-machine → internal-wiki.corp:80
 
-                    # On jump box, forward a specific service to the RDBMS
-                    ssh -CfNR 123:ntp.example.com:123 $user@rdbms_ip
-                    # RDBMS now has localhost:123 → ntp.example.com:123
+                    # On jump box, forward a specific (TCP) service to the RDBMS
+                    ssh -CfNR 8443:repo.example.com:443 $user@rdbms_ip
+                    # RDBMS now has localhost:8443 → repo.example.com:443
+                    # UDP services, e.g., NTP (123/udp), can NOT be forwarded this way
 
 
         # CACHE key PASSPHRASE for one-time entry 
@@ -291,14 +295,14 @@ man ssh_config
             # Add to bash shell config file:
             if [ -z "$SSH_AUTH_SOCK" ]; then
                 eval $(ssh-agent -s) # Launch ssh-agent into background process
-                ssh-add $key # Prompt/Add key's passphrase; cache for lifetime of this shell. 
+                ssh-add $key # Prompt/Add key's passphrase; cache for lifetime of the agent, which outlives this shell (kill: ssh-agent -k). 
             fi
 
         # ADD host's key to ~/.ssh/known_hosts file 
             # (Otherwise ADDED AUTOMATICALLY on first connect) 
             # Get the host key(s)
             ssh-keyscan $host
-            #... Copy that entire string: "THE_HOST_IP:22 SSH-..." 
+            #... Copy the key line(s): "THE_HOST_IP ssh-ed25519 AAAA..." (not the "# HOST:22 SSH-..." comments) 
             #    to our known_hosts file (here at the machine we're calling from): 
             ~/.ssh/known_hosts #... append it.
 
@@ -323,22 +327,22 @@ man ssh_config
             # @ Imperatively
 
                 # Open : See TOKENS section (%r, %h, %p, ...) of man ssh_config
-                ssh  -S ~/.ssh/master-%r@%h:%p $user@$host
+                ssh -M -S ~/.ssh/master-%r@%h:%p $user@$host
                 # Show
-                ssh -O check $user@$host
+                ssh -S ~/.ssh/master-%r@%h:%p -O check $user@$host
                 # Close
-                ssh -O exit $user@$host 
+                ssh -S ~/.ssh/master-%r@%h:%p -O exit $user@$host 
                     # Options
                     # Socket sharing/reuse
-                    -S -o ControlPath ~/.ssh/sockets/%r@%h:%p # Socket path (created) 
+                    -S ~/.ssh/sockets/%r@%h:%p # Socket path (created); same as -o ControlPath=...
                                 %r # gets set to remote username
                                 %h # gets set to host
                                 %p # gets set to port
                         -o ControlMaster=auto  # auto|yes|no : 'auto' FAILs @ WSL : 'yes' FAILs on 1st connect.
                         -o ControlPersist=600  # Max time between connections until connection closed.
                     # Keep alive if no activity
-                    -o ServerAliveInterval 60  
-                    -o ServerAliveCountMax 3
+                    -o ServerAliveInterval=60  
+                    -o ServerAliveCountMax=3
                     -fNM
                         -f  # go to background just before command execution; implies (includes) -n ().
                         -N  # Do not execute a remote command; useful for forwarding ports.
@@ -346,7 +350,7 @@ man ssh_config
                         -M  # “master” mode for connection sharing.
 
         # TCP Forwarding  https://blog.fatedier.com/2015/07/22/ssh-port-forwarding/
-        ssh -oPort=22 -CNfg -R 40000:localhost:22 root@11.11.11.11
+        ssh -oPort=22 -CNf -R 40000:localhost:22 root@11.11.11.11
 
         # RUN LOCAL SCRIPT remotely
         # - Using pipe
@@ -354,23 +358,25 @@ man ssh_config
         # - Using redirect : May err if args "$@", reporting "ambiguous redirect"
         ssh user@host /bin/bash -s < script $local_arg \$remote_arg 
         # - As sudoer (lead space to prevent entry in history)
+        #   Password and script must share stdin (a redirect would override the pipe); sudo -S reads the 1st line.
+        #   If sudo needs no password there (NOPASSWD), omit the echo, else bash runs that line as a command.
         HISTCONTROL="ignoreboth"
-         echo 'PASSWORD' |ssh user@host sudo /bin/bash -s - < script $local_arg \$remote_arg 
+         { echo 'PASSWORD'; cat script; } |ssh user@host sudo -k -S /bin/bash -s - $local_arg \$remote_arg 
 
         # - In a background process
-        ssh -n -f user@host /bin/bash -c 'nohup /where/what >/dev/null 2>&1 &'
+        ssh -n -f user@host "/bin/bash -c 'nohup /where/what >/dev/null 2>&1 &'" # Outer quotes required; ssh joins its args by spaces
 
     # CONFIG CLIENT MACHINE
 
     # KNOWN HOSTS; ssh process validates server on first connect to ensure it's not a fake 
         # On 1st connect, ssh [client-process] asks user to approve "...unknown...". 
         # If answer 'yes', then ssh client saves
-        #+ host [server] pub key FINGERPRINT to ...
-        ~/etc/.ssh/known_hosts # fingerprints [approve per ssh logon] 
+        #+ host [server] PUBLIC KEY to ...
+        ~/.ssh/known_hosts # public keys [approve per ssh logon] 
 
         ssh-keyscan  # is a utility for GATHERING the PUBLIC ssh HOST KEYS of a number of hosts; to aid in building and verifying ssh_known_hosts files; VERY FAST; client does NOT need login access to the machines that are being scanned, nor does the scanning process involve any encryption.
-        -H       # Hash all hostnames and addresses; protects host?
-        -t TYPE  # dsa, ecdsa, ed25519, rsa
+        -H       # Hash all hostnames and addresses; file does not reveal them if disclosed
+        -t TYPE  # ecdsa, ed25519, ecdsa-sk, ed25519-sk, rsa (dsa: removed @ OpenSSH 10.0)
         -f FILE  # Read hosts or “addrlist namelist” pairs from file, one per line.
 
         # Create key pair
@@ -425,15 +431,15 @@ man ssh_config
                     ForwardX11 no
                     ForwardX11Trusted yes # Default per distro
                     Port 22
-                    Protocol 2
+                    Protocol 2 # Obsolete; protocol 1 support was removed @ OpenSSH 7.6
                     ServerAliveInterval 60
                     ServerAliveCountMax 30
                     # quietly PREVENTS PASSWORD QUERY
                     PreferredAuthentications publickey 
 
         # IDENTITY FILE (client) holding identity (key-files); 
-        # unused/untested; does it override '~/.ssh/config' ???
-            ~/.ssh/identity # okay if NOTHING but 'IdentityFile' entries 
+        # Not a config file: was the default private key of SSH protocol 1 (removed @ OpenSSH 7.6)
+            ~/.ssh/identity # obsolete; use 'IdentityFile' entries @ ~/.ssh/config 
                     
     # AUTHENTICATION; KEY-BASED [passwordless] 
         
@@ -445,7 +451,7 @@ man ssh_config
             chmod 600 ~/.ssh/* 
         # client RETRIEVE/SAVE PUBLIC KEY from a private key 
             ssh-keygen -y -f ~/.ssh/${private_keyname} > ~/.ssh/${private_keyname}.pub
-        # client CREATEs key-pair; in "OpenSSH RSA format"
+        # client CREATEs key-pair; in "OpenSSH format" (default @ OpenSSH 7.8+; else PEM)
             ssh-keygen  # default stores @ ~/.ssh/
             # E.g., 
                 ssh-keygen -t rsa -C "$(id -un)@GitHub" 
@@ -454,11 +460,11 @@ man ssh_config
 
             # OPTIONs
             -a rounds  # the number of KDF (key deriv. func.) rounds used
-            -t ecdsa   # type; rsa (default), dsa, ecdsa, ed25519, rsa1 
+            -t ecdsa   # type; ed25519 (default @ 9.5+), ecdsa, rsa, ecdsa-sk, ed25519-sk (gone: rsa1 @ 7.6, dsa @ 10.0) 
             -C         # comment
             -l         # show FINGERPRINT 
-            -P         # passphrase; optional
-            -o         # save private keys using the new OpenSSH format instead of PEM;
+            -P         # (old) passphrase; -N for new; optional
+            -o         # save private keys using the new OpenSSH format instead of PEM; default @ OpenSSH 7.8+ (-m PEM for old);
                         # PEM is more compatible but less secure    
 
             # passphrase reset; on existing key
@@ -510,41 +516,44 @@ man ssh_config
             ssh-keygen # supports two types of certificates: user and host. 
                 # - User certificates authenticate users to servers
                 # - Host certificates authenticate server hosts to users. 
-                # For certificates to be used for user or host authentication, 
-                # sshd must be configured to trust the CA public key. 
+                # For USER certificates to be used for authentication, 
+                # sshd must be configured to trust the CA public key (TrustedUserCAKeys).
+                # For HOST certificates, sshd must present its cert (HostCertificate @ sshd_config),
+                # and clients must trust the CA (@cert-authority @ known_hosts).
 
                 # Create CA Certificate SIGNING KEY
                     algo=ed25519
                     # Key to sign USER certs
                         ca_user_key=~/.ssh/$(id -un)_${algo}_key
-                        ssh-keygen -t $algo -f $ca_user_key                                 # Private key
-                        ssh-keygen -s $ca_user_key -I $(id -un) -f $ca_user_key.pub         # Public key
+                        ssh-keygen -t $algo -f $ca_user_key                                 # Key pair (public is *.pub)
+                        user_key=~/.ssh/id_ed25519 # That of the user to certify
+                        ssh-keygen -s $ca_user_key -I $(id -un) -n $(id -un) $user_key.pub # Sign a USER's public key : makes $user_key-cert.pub
                     # Key to sign HOST certs
                         ca_host_key=~/.ssh/$(hostname)_${algo}_key
-                        ssh-keygen -t $algo -f $ca_host_key                                 # Private key
-                        ssh-keygen -s $ca_host_key -I $(hostname) -h -f $ca_host_key.pub    # Public key
+                        ssh-keygen -t $algo -f $ca_host_key                                 # Key pair (public is *.pub)
+                        sudo ssh-keygen -s $ca_host_key -I $(hostname) -h -n $(hostname) /etc/ssh/ssh_host_${algo}_key.pub # Sign a HOST's public key
                             -s ca_key # Sign (certify) a public key using the specified CA key.
                             -I # Certificate identity (host or user name, depanding on type of cert)
+                            -n # Principals (CSV) : user name(s) or host name(s) for which the cert is valid
                             -h # When signing a key, create host cert instead of user cert.
 
                         # Host keys (private-public pairs) are generated by default:
                             ls -l /etc/ssh/ssh_host*
 
                 # Create the CA server's own host certificate
-                    ca_cert=/etc/ssh/ssh_host_rsa.pub
+                    host_pub=/etc/ssh/ssh_host_rsa_key.pub
                     start=1w
                     end=54w5d
-                    cipher=aes256-ctr # `ssh -Q cipher` 
-                    ssh-keygen -s $ca_host_key -I $(hostname) -V -$start:+$end -Z $cipher -z $(date +%s) -h -f $ca_cert
+                    sudo ssh-keygen -s $ca_host_key -I $(hostname) -V -$start:+$end -z $(date +%s) -h -n $(hostname) $host_pub
 
                 # To authenticate users' certificate, hosts must be configured to trust 
                 # the CA's public key ($ca_user_key.pub) that was used to sign that certificates.
                     # 1. Hosts must have CA's public key: Push to:
-                        /etc/ssh/$ca_user_key.pub # At all target hosts.
+                        /etc/ssh/ca_user_key.pub # At all target hosts.
                     # 2. Hosts' sshd must be configured:
                         vi /etc/ssh/sshd_config
                             TrustedUserCAKeys /etc/ssh/ca_user_key.pub
-                            Ciphers aes256-gcm@openssh.com, aes256-ctr
+                            Ciphers aes256-gcm@openssh.com,aes256-ctr
                         systemctl restart sshd
                 # To avoid the warning about an unknown host, users' systems must trust 
                 # the CA's public key ($ca_host_key.pub) that was used to sign the HOST certificate.
@@ -562,29 +571,29 @@ man ssh_config
 
             # @ -L : Local-port forwarding 
             # Establish a tunnel from localhost (2222) to pvt pox thru jump box (3333)
-                -L    # Local forwarding (answer locally); multiple (hops) okay (comma delimited)
+                -L    # Local forwarding (answer locally); may be repeated for multiple ports
                 -f    # fork process to background
                 -N    # no commands sent once the tunnel is up
                 -T    # disable pseudo-tty allocation
                 -vvvE # Log all connection details to file; `... -vvvE /tmp/ssh_session_log`
 
-            # Local clients access pvt box ($ip_jump:22) locally at http://localhost:2222
+            # Local clients access pvt box ($ip_pvt:22) locally by: ssh -p 2222 ${user}@localhost
                 ssh -fNTL 2222:$ip_pvt:22 ${user}@$ip_jump 
-            # Local clients access pub want.com:443 locally at http://localhost:4444
+            # Local clients access pub want.com:443 locally at https://localhost:4444
                 ssh -fNTL 4444:want.com:443 user@jump.domain 
                 # /etc/hosts or C:\Windows\System32\drivers\etc\hosts
                 127.0.0.1 want.com
                 # Solutions to Virtual Hosting problem, where request fails 
                 # because Host header is localhost, not want.com
-                    # Option 1: Set Host header manually
-                    curl -H "Host: want.com" http://localhost:4444
+                    # Option 1: Set Host header manually (-k because cert is for want.com; fails if server requires matching SNI)
+                    curl -k -H "Host: want.com" https://localhost:4444
                     # Option 2: Use --resolve to fake DNS
-                    curl --resolve want.com:4444:127.0.0.1 http://want.com:4444
+                    curl --resolve want.com:4444:127.0.0.1 https://want.com:4444
                     # Option 3: Add to /etc/hosts
                     echo "127.0.0.1 want.com" >> /etc/hosts
-                    # Now use: http://want.com:4444
-                    # Option 4: Use -L flag to follow redirects
-                    curl -L -H "Host: want.com" http://localhost:4444
+                    # Now use: https://want.com:4444
+                    # NOT an option: -L flag; it follows any redirect to want.com directly, outside the tunnel
+                    # curl -kL -H "Host: want.com" https://localhost:4444
 
             # @ ProxyCommand (ssh -W) : all KEYS are LOCAL (pvt key NOT UPLOADED to jump box)
                 # per ProxyCommand : all KEYS are LOCAL
@@ -595,7 +604,7 @@ man ssh_config
             # @ ProxyJump (-J) : Jump Host 
                 # https://en.wikibooks.org/wiki/OpenSSH%2FCookbook%2FProxies_and_Jump_Hosts
                 ssh -J $user@$ip_jump $user@$ip_pvt
-                #... does not work with -i ...; must configure per ~/.ssh/config
+                #... -i ... applies to the target only, not to the jump host; configure that per ~/.ssh/config
 
                 # Per config; multiple jump hosts, per CSV list; hosts visited in order listed. 
                 Host pvt
@@ -620,25 +629,25 @@ man ssh_config
             # local_host may be localhost or any local service name or local IP 
             # If local service name, DNS resolver may be local (/etc/hosts).
             # Remote user makes requests to: localhost:8080 regardless
-            ssh -f -N -R <REMOTE_FORWARD_PORT>:<DB_HOSTNAME_OR_IP>:<DB_PORT> <SSH_USER>@<SSH_HOST> -g -i <PATH_TO_PRIVATE_KEY> -o ServerAliveInterval=30 -o ServerAliveCountMax=1 -o ExitOnForwardFailure=yes
+            ssh -f -N -R <REMOTE_FORWARD_PORT>:<DB_HOSTNAME_OR_IP>:<DB_PORT> <SSH_USER>@<SSH_HOST> -i <PATH_TO_PRIVATE_KEY> -o ServerAliveInterval=30 -o ServerAliveCountMax=1 -o ExitOnForwardFailure=yes
             # @ sshd_config: Allow access from remotes other than SSH host
                 GatewayPorts # no|yes|clientspecified
             
-            $ip=152.144.1.12 # GatewayPorts clientspecified
-            # Allow connections to port 8080 (at public.foo.com) only from $ip
+            ip=152.144.1.12 # An address OF THE SSH SERVER; requires GatewayPorts clientspecified
+            # Listen on port 8080 (at public.foo.com) only at its address $ip. (To limit by client IP, use a firewall.)
             ssh -R $ip:8080:localhost:80 public.foo.com 
 
             # SSH Session : appearing to initiate from SSH host machine
             ssh -R 2222:localhost:22 $user@$ssh_host 
             ssh -p 2222 username@localhost
 
-            # Connect INACCESSIBLE LOCAL port (8088) to an ACCESSIBLE REMOTE port (2222)
+            # Connect INACCESSIBLE LOCAL port (8088) to an ACCESSIBLE REMOTE port (80); 2222 is that of its sshd
             ssh -p 2222 -R 80:localhost:8088 user@host2.domain
-            #... access host2.domain:80 locally @ http://localhost:8088
+            #... access local http://localhost:8088 remotely @ host2.domain:80 ; requires root login (port < 1024) and GatewayPorts
 
         # SOCKS[5] : local proxy server in SSH tunnel (dynamic port-forwarding) to remote host.
             # SSH acts as a SOCKS5 server at a local port (-D) to *dynamically* route 
-            # (local) traffic of *any* TCP/UDP *protocol* to (exiting at) remote host (gateway), 
+            # (local) traffic of *any* TCP-based *protocol* (not UDP) to (exiting at) remote host (gateway), 
             # which opens apropos connnection to destinations/ports based on those requests, 
             # all without predefined port-forwarding rules for each service.
             #
@@ -655,7 +664,7 @@ man ssh_config
                 ssh -CfND 1080 $user@$host #... tunnel from localhost:1080 to remote host
                 # Options:
                     -D [$local_bind_addr:]$port # Dynamic APPLICATION-LEVEL port forwarding; 
-                        # Create local SOCKS5 server listening on local $port (1025-65536).
+                        # Create local SOCKS5 server listening on local $port (1024-65535; lower requires root).
                         # The APPLICATION PROTOCOL determines the *destination* IP:PORT .
                         # SECURITY regarding optional local_bind_addr :
                         #   DO NOT bind to 0.0.0.0 (all interfaces), 
@@ -680,7 +689,7 @@ man ssh_config
                     # You have a SOCKS proxy already running locally at 1080
                     # (created earlier with -D, or by some other tool)
                     # Run this locally to expose your SOCKS proxy to the remote machine:
-                    ssh -CfNR 1080:localhost:5555 $user@$remote
+                    ssh -CfNR 5555:localhost:1080 $user@$remote
                     # Result: Remote listens on 5555, which is mapped to your 127.0.0.1:1080
                     #   remote:5555  →  tunnel  →  your-machine:1080 (SOCKS server)
                     #
@@ -697,7 +706,7 @@ man ssh_config
                         -o ServerAliveCountMax=3 \
                         -o ExitOnForwardFailure=yes \
                         -o StrictHostKeyChecking=yes \
-                        -o UserKnownHostsFile=/dev/null \
+                        -o UserKnownHostsFile=~/.ssh/known_hosts \
                         -o LogLevel=VERBOSE \
                         -CfN -D 1080 \
                         $user@$gateway 2> ~/.ssh/socks.log
@@ -726,7 +735,7 @@ man ssh_config
                         [Service]
                         Type=simple
                         User=proxyuser
-                        ExecStart=/usr/bin/ssh ...# Add the full statement here
+                        ExecStart=/usr/bin/ssh <FULL STATEMENT, but sans -f (Type=simple) and sans 2> redirect>
                         Restart=always
                         RestartSec=10
                         LimitNOFILE=65535
@@ -777,15 +786,15 @@ man ssh_config
 
                 # Method 3. SELinux/AppArmor Policies
                     # SELinux policy to restrict proxy access
-                    # Only proxyuser can connect to port 1080
+                    # This merely labels the port as sshd's; it restricts no one sans the policy module (below)
                     semanage port -a -t ssh_port_t -p tcp 1080
                     # Create policy module for proxyuser
 
                 # Method 4. Use Unix Socket Instead of TCP
                     # Create Unix socket proxy (safer than TCP)
-                    socat UNIX-LISTEN:/tmp/proxy.sock,fork SOCKS5:localhost:1080
-                    # Now only processes with filesystem access can use it
-                    curl --socks5 /tmp/proxy.sock http://example.com
+                    socat UNIX-LISTEN:/tmp/proxy.sock,fork,mode=600 TCP:localhost:1080
+                    # Socket access is per filesystem perms, but localhost:1080 remains open to all local users (See Method 2)
+                    curl --proxy socks5h://localhost/tmp/proxy.sock http://example.com
 
                 # Method 5. Isolate with ControlMaster
                     # Create isolated proxy session
@@ -794,16 +803,16 @@ man ssh_config
                         -o ServerAliveCountMax=3 \
                         -o ExitOnForwardFailure=yes \
                         -o StrictHostKeyChecking=yes \
-                        -o UserKnownHostsFile=/dev/null \
+                        -o UserKnownHostsFile=~/.ssh/known_hosts \
                         -o LogLevel=VERBOSE \
                         -o ControlMaster=auto \
                         -o ControlPath=~/.ssh/sockets/proxy-%r.sock \
                         -CfND 1080 \
                         user@gateway_ip
-                        #... Only processes that can access ControlPath file can use it
+                        #... ControlPath file perms limit reuse of the SSH connection, NOT use of the proxy (localhost:1080)
 
             # APPLICATIONS MUST BE CONFIGURED to use SOCKS proxy server, e.g., 
-                # Firefox > Options > Advanced > Network > Settings 
+                # Firefox > Settings > search "proxy" (menu path varies by version)
                 # > "Manual proxy config" > "SOCKS Host:" > `localhost`, port
                 # https://www.digitalocean.com/community/tutorials/how-to-route-web-traffic-securely-without-a-vpn-using-a-socks-tunnel
 
@@ -819,14 +828,14 @@ man ssh_config
                     key_jump=/home/ubuntu/.ssh/cluster-aws.pem 
 
                     # Web accessible from pvt box at 127.0.0.1:1080
-                    ssh -i $jump_key -CfND 1080 ${user}@$jump
+                    ssh -i $key_jump -CfND 1080 ${user}@$ip_jump_pvt
                     
                     # Validate the tunnel is up
                     ps aux |grep ssh
 
-                    export http_proxy='socks5h://127.0.0.1:5522'
+                    export http_proxy='socks5h://127.0.0.1:1080'
                     curl -sI http://$web_domain     # HTTP/1.1 200 OK ...
-                    export https_proxy='socks5h://127.0.0.1:5522'
+                    export https_proxy='socks5h://127.0.0.1:1080'
                     curl -skI https://$web_domain   # HTTP/1.1 200 OK ...
 
                     # Configure the host (all apps abiding those params) to use SOCKS
@@ -859,7 +868,7 @@ man ssh_config
                             echo "Acquire::http::Proxy \"socks5h://$forward/\";" |
                                 sudo tee -a $conf
                         } 
-                        #... apt-get reads neither http_proxy nor https_proxy
+                        #... apt-get does honor http_proxy (man apt-transport-http), but sudo may strip it (env_reset)
 
                         # Declare proxy params : docker.service.d (idempotently append to config)
                         conf='/etc/systemd/system/docker.service.d/http-proxy.conf'
@@ -867,11 +876,13 @@ man ssh_config
                             sudo mkdir -p '/etc/systemd/system/docker.service.d'
                             sudo touch $conf 
                         }
-                        [[ "$(cat $conf |grep '[Service]')" ]] || {
+                        [[ "$(cat $conf |grep -F '[Service]')" ]] || {
                             echo "[Service]" |sudo tee -a $conf
                         }
                         [[ "$(cat $conf |grep "socks5://$forward/")" ]] || {
                             echo "Environment=\"HTTP_PROXY=socks5://$forward/\"" |sudo tee -a $conf
+                            echo "Environment=\"HTTPS_PROXY=socks5://$forward/\"" |sudo tee -a $conf # Registries are HTTPS
+                            # Thereafter: sudo systemctl daemon-reload && sudo systemctl restart docker
                             export docker_reconfig_flag=1
                         }
 
@@ -927,8 +938,11 @@ man ssh_config
                 ifconfig tun1 $TUN_1 $TUN_0 netmask 255.255.255.252
                 route add 10.0.50.0/24 $TUN_0
 
-            # @ ip ??? 
-            ip tuntap add dev tun0 mod tun #... but how to set its params as with ifconfig
+            # @ ip (iproute2) : equivalent of ifconfig/route above; @ client (@ server: tun1, swap TUNs, route 10.0.50.0/24)
+            ip tuntap add dev tun0 mode tun # Not needed if ssh -w created it
+            ip addr add $TUN_0 peer $TUN_1 dev tun0
+            ip link set tun0 up
+            ip route add 10.0.99.0/24 via $TUN_1
 
         badvpn # +TUN device 
             # https://wiki.archlinux.org/index.php/VPN_over_SSH#Set_up_badvpn_and_tunnel_interface
@@ -951,8 +965,8 @@ man ssh_config
                 systemctl status sshd     
 
         # SELinux / sshd FIX
-        sudo semanage fcontext -a -t NetworkManager_etc_rw_t authorized_keys
-        restorecon -v authorized_keys
+        sudo semanage fcontext -a -t ssh_home_t '/srv/home/[^/]+/\.ssh(/.*)?' # Only if homes are not under /home
+        sudo restorecon -Rv ~/.ssh
         ausearch -c sshd --raw | audit2allow -M my-sshd
         semodule -i my-sshd.pp
 
@@ -983,7 +997,7 @@ man ssh_config
                 /etc/ssh/sshd_config
             # https://wiki.centos.org/HowTos/Network/SecuringSSH
                 AllowUsers uzer1 uzer2       # specify; overrules `PermitRootLogin yes`    
-                Protocol 2                   # forbid legacy protocol
+                Protocol 2                   # obsolete; sshd's protocol 1 support was removed @ OpenSSH 7.4
                 Port 22                      # change to, e.g., 5177; SELinux must allow (See below)
                 ListenAddress 0.0.0.0        # listens to everything; change to specific 
                 PubkeyAuthentication yes
@@ -992,12 +1006,14 @@ man ssh_config
                 GSSAPIAuthentication no      # used only by Kerberos; turn off to speed up auth otherwise 
                 SyslogFacility AUTHPRIV      # okay
                 X11Forwarding yes            # less secure
-                TCPKeepAlive yes             # prevent termination on inactive session    
+                TCPKeepAlive yes             # detect dead connections (TCP level); not for keeping idle sessions    
                 ClientAliveInterval 60       # seconds per
-                ClientAliveCountMax 3        # so 3 minutes to AUTO-KILL idle connection
-                ## Fast + FIPS 140-2 (2024) ciphers : Set these at /etc/ssh/sshd_config
+                ClientAliveCountMax 3        # so 3 minutes to AUTO-KILL an UNRESPONSIVE (not merely idle) client
+                ## Fast ciphers; the AES ones are allowed in FIPS mode, chacha20-poly1305 is not (RHEL 9) : Set these at /etc/ssh/sshd_config
                 Ciphers aes256-gcm@openssh.com,chacha20-poly1305@openssh.com,aes256-ctr
                 # Additional recommended settings for security (2024)
+                # - OpenSSH 10.1+ clients warn if key exchange is not post-quantum. This list has none, so
+                #   prepend mlkem768x25519-sha256 (default @ 10.0+) if `ssh -Q kex` shows it.
                 KexAlgorithms curve25519-sha256,curve25519-sha256@libssh.org,diffie-hellman-group-exchange-sha256
                 MACs hmac-sha2-512,hmac-sha2-256,umac-128@openssh.com,umac-128-etm@openssh.com,hmac-sha2-512-etm@openssh.com,hmac-sha2-256-etm@openssh.com
 
@@ -1010,6 +1026,7 @@ man ssh_config
 
                 # ALLOW @ FIREWALL too ...
                 firewall-cmd --add-port $SSH_PORT_NUMBER/tcp --permanent
+                firewall-cmd --reload # --permanent alone does not affect the running config
                 # change rule(s)
                 iptables -A INPUT -p tcp -s $_CLIENT_IP_ADDR --dport 22 -j ACCEPT
                 # else, per limiting attacks
@@ -1018,7 +1035,7 @@ man ssh_config
 
                 # Reference
                 man semanage       # shows `semanage port` 
-                man semanage port  # shows example "Allow sshd to ..."
+                man semanage-port  # shows example "Allow sshd to ..."
 
             # Debugging (connection issues)
                 # check perms + owner + group + SELinux security context
@@ -1028,11 +1045,11 @@ man ssh_config
                 # check SSH server status report
                 systemctl status sshd -l           # show full report
                 # check auth logs
-                grep AVC /var/log/{secure,audit.log}  
+                grep AVC /var/log/{secure,audit/audit.log}  
                 
                     # log settings per 
                     /etc/rsyslog.conf    # rsyslog: The rocket-fast system for log processing    
-                    man rsyslog.conf(8)  # rsyslogd(8) logs system messages; specifies rules for logging. 
+                    man 5 rsyslog.conf   # rsyslogd(8) logs system messages; specifies rules for logging. 
 
                 # Test if SELinux issue:
                 setenforce 0  # ... turn off SELinux (temporarily)    
