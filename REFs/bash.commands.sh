@@ -347,7 +347,6 @@ exit
 
     df -haT DIR  # disks info; include FS type; human readable sizes
     du -hs DIR   # foldersize
-    file FILE    # meta info
 
     # Mount USB (@ WSL)
     sudo mkdir /mnt/g
@@ -463,6 +462,10 @@ exit
 
 # STORAGE : FOLDERs / FILEs 
 
+    file FILE    # file meta; includes "ELF 64-bit LSB executable", "ASCII", "CRLF", "symbolic link", ... if so
+    stat FILE    # file's FS meta
+    stat -c "%Y" FILE # mtime in seconds of Epoch 
+
     # ARCHIVE tar/cpio/dd/gzip/bzip2/[7z|7za] 
 
         gzip  # Create/Extract a gzipped (html|image); THE standard for files over internet/web-servers 
@@ -507,6 +510,10 @@ exit
 
             -a, --auto-compress # Infer archive type from EXT (Compression Hinting)
             -c, --create
+            -C /path/to/target/root # Set working dir
+            -p # Preserve permissions
+            -p --acls --xattrs --selinux # Preserve perms etal
+            --xattrs-include='*' # On extract only; to restore all FS attributes
             -t, --list
             -x, --extract
             -f ARCHIVE # Path to target archive (source or result)
@@ -516,7 +523,6 @@ exit
             -j, --bzip2         # .tar.bz2 is .tbz2
             -z, --gz            # .tar.gz  is .tgz
             -J, --xz            # .tar.xz  is .txz
-            -C PARENT # This is brittle : Best run tar from parent of target.
             --newer-mtime=DATE # Work on files whose data changed after DATE.  
             # If DATE starts with '/' or '.', then treated as file; DATE is mtime. 
             # Exclude certain folders|files; multiple such excludes okay
@@ -525,30 +531,30 @@ exit
             --exclude-from <(find foo -size +1M)  # Exclude files in foo larger than 1 MB
             --dereference  # Include reparse points; SYMLINKs/Junction Points/...
 
-            # Algorithm vs. EXT
+            # Algorithm vs. Extension
                 # tar.bz2 = tbz = tb2 = tbz2 
                 # tar.gz  = tgz
                 unzip --help
  
-            # Create tarball : Relative path allows for extraction to anywhere.
-                cd /parent           # Has /parent/a
-                tar -cavf a.tgz ./a  # Use relative paths
+            # Create tarball
+                cd /parent                      # Has ./target
+                tar -capvf target.tgz ./target  # Use relative paths
 
-            # Create tarball from ANYWHERE : -C is brittle; best run tar from parent of target.
-                tar -C /parent -cavf a.tgz ./a # Requires /parent/a 
-                
-                # From source root, dumping archive to parent and preserving ./source as its root.
-                tar -C .. -cavf ../source.tgz ./source
+            # Create tarball from ANYWHERE 
+                tar -capvf target.tgz -C /path/to/target . 
+
+            # Create tarball of all files of a pattern across a directory; preserve all relative path
+                tar -C /path/to/target -capvf a.tgz -T <(cd /path/to/target && find . -type f -name 'pre.*.ext')
 
             # Create tarball of all dot files at root of user's HOME; exclude subdir content.
                 cd ~ # Else fails at using "-C ~" 
-                tar -cvaf ~/dotfiles.$(date -Id).tgz --exclude='.*/*' .[a-zA-Z]*
+                tar -capvf ~/dotfiles.$(date -Id).tgz --exclude='.*/*' .[a-zA-Z]*
 
             # Extract tarball to its relative location under /parent
                 cd /parent 
                 tar -xavf /path/to/a.tgz
                 # Or
-                tar -C /parent -xavf /path/to/a.tgz  
+                tar -xavf /path/to/a.tgz -C /parent
 
             # Extract a SINGLE FILE (preserving relative location under /anywhere)
                 tar -xavf a.tgz ./a/file
@@ -560,9 +566,8 @@ exit
                 tar -xavf a.tgz a/file --strip-component=$N # N=2
 
             # Extract tarball to ANYWHERE (preserving relative locations under /anywhere)
-                tar -C /anywhere -xavf a.tgz    # Good semantics 
-                tar -xavf a.tgz -C /anywhere    # Good semantics 
-                tar -Cxavf /anywhere a.tgz      # Bad semantics, but commonly used
+                mkdir -p /var/lib/app
+                tar -xavf app.tgz -C /var/lib/app
 
             # List archive content : Names only (a); Verbose; ls -hl (v)
                 tar -tavf a.tgz
@@ -633,9 +638,6 @@ exit
         
         lsof  FILE  # File info
         lsof -U     #... of all UNIX Domain Sockets
-
-        file FILE  # report file meta; type, e.g., "Bourne-Again shell script, ASCII text executable"
-        file *     # ... for ALL per glob/wildcard
 
     # DIR TREE
         # CLONE DIRECTORY TREE from $src to $tgt
@@ -851,6 +853,18 @@ exit
     # Reset all FOLDERs' mtime per newest therein : REQUIREs newest()
         find . -maxdepth 1 -type d ! -iname '.' -exec /bin/bash -c 'touch -r "$(newest "$1")" "$1"' _ {} \;
 
+    # Convert files from Win to Unix (CRLF to LF) line endings, preserving their last mtime.
+        find . -type f -iname 'a.*.md' -exec /bin/bash -c '
+            file "$1" |grep CRLF && {
+                [[ ("$1" =~ '.ps1') || ("$1" =~ '.cmd') || ("$1" =~ '.bat') || ("$1" =~ '.reg') ]] || {  
+                    stat -c "%Y" "$1" >ts.txt
+                    dos2unix "$1"
+                    touch -d "@$(cat ts.txt)" "$1"
+                }
+            }
+            rm -f ts.txt
+        ' _ "{}" \;
+
     # Move/Rename one target FILE/FOLDER
         mv FROM TO      # Move/rename file/folder FROM path TO path
         mv PATH DIR/    # Move file/folder to DIR; if folder, then all thereunder (recursively)
@@ -908,12 +922,13 @@ exit
         touch FILE  # CREATE empty file; update mod-time if file exist
 
     # RESET DATE/TIME (mtime) of TARGET to that of REF path
-        touch -r  REF TARGET        # per mtime of REF
-        touch -rh REF TARGET        # per mtime of REF if SYMLINK
-        touch -t MMDDhhmm TARGET    # per MMDDhhmm : explicilty per format 
-        # Ex. : At EST TZ (GMT -5:00) ...
-            touch -t 01020344 foo       
-            ls --full-time foo #=> ... 2023-01-02 03:44:00.000000000 -0500 foo
+        touch -r  REF TARGET            # to mtime of REF
+        touch -rh REF TARGET            # to mtime of REF if SYMLINK
+        touch -d "@$(stat -c "%Y" "REF")" "TARGET" # To mtime of REF in Epoch time (seconds since 01 JAN 1970)
+        touch -t YYYYMMDDhhmm TARGET    # to date using that format
+            # Ex. : At EST TZ (GMT -5:00) ...
+            touch -t 202001020344 foo       
+            ls --full-time foo #=> ... 2020-01-02 03:44:00.000000000 -0500 foo
 
 # PIPE helpers
 

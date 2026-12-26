@@ -182,6 +182,7 @@ graphic_equivalent_to_above:
 #
 # Key indicator ("?")
 # A sequence (array) as a key
+? [a, b]: c
 ? [foo, bar]
 : value
 # Multiline (folded) string as a key

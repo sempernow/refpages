@@ -334,6 +334,10 @@ git remote add origin git@$ourHost:$ourAcct/$ourPrj.git
     git push -u origin main # initial : -u, --set-upstream
     git push    
 
+
+    # CLONE all content of current project's latest commit to a folder (./to-here) of another project.
+        git archive --prefix=to-here/ HEAD |tar -x -C /path/to/target/project
+
     # CLONE a FOLDER of a repo 
     
         # Easy way : SVN : export
@@ -346,6 +350,7 @@ git remote add origin git@$ourHost:$ourAcct/$ourPrj.git
         git config core.sparsecheckout true
         echo "finisht/*" >> .git/info/sparse-checkout
         git pull --depth=1 origin master
+
 
 #################
 ## INIT a PROJECT
