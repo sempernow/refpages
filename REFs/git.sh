@@ -7,7 +7,7 @@ exit
 ## Git is a Distributed Version Control System (DVCS) 
 ## AKA Source Code Management (SCM) tool that features:
 ## - Content-Addressable Storage (CAS); an object store; 
-##   A storage system where each object has a cryptographic hash (SHA-1).
+##   A storage system where each object has a cryptographic hash (SHA-1 by default; else SHA-256).
 ## - Each local copy of a repo contains its full database. Hence "distributed".
 ##
 ## Git is a database, server, and client CLI that tracks the "what and when" of a code base (repo), 
@@ -29,27 +29,27 @@ git remote add origin git@$ourHost:$ourAcct/$ourPrj.git
     git rm FILE3               # Remove FILE3 from git AND local filesystem.
     git rm FILE4 --cached      # Remove FILE4 from git, but NOT from local filesystem.
     git status                 # Status of working copy of current branch
-    git commit -am "a message" # Commit all changed files at working copy of current branch
+    git commit -am "a message" # Commit all changed (tracked) files at working copy of current branch
     git push                   # Push commit to origin (remote)
 
 ##########################
 ## CHECKOUT : AKA dispatch : a Branch, Commit, or File
     git checkout OBJECT # Swiss Army knife
-    # Switch to local, else update from remote, else create new : may create detached HEAD 
+    # Switch to local, else update from remote, else fail (create new requires -b) : detached HEAD if OBJECT is commit, tag or remote branch 
     git checkout $name  # If local exist, else clone of branch prior to command execution
-    git switch $name    # Newer equivalent, but only for local branches 
+    git switch $name    # Newer equivalent, but only for branches; a commit or tag requires --detach 
     # In full, setup remote tracking : Git sets this implicitly
     git checkout -b $name --track origin/$name
     git checkout -b $name origin/$name # Implicit : equivalent
 
 ########################
 ## FETCH : "always safe"
-    # Download to working copy, but don't change state of local branches
+    # Download objects and update remote-tracking refs (origin/*); changes neither working copy nor local branches
     # https://stackoverflow.com/questions/292357/what-is-the-difference-between-git-pull-and-git-fetch
     # https://www.atlassian.com/git/tutorials/syncing/git-fetch 
     git fetch origin $name
     git fetch origin # all branches
-    git fetch --all  # all origins
+    git fetch --all  # all remotes
     git fetch --dry-run 
 
     # Clone remote (repo) branch state into current local branch (NOT "safe")
@@ -73,10 +73,10 @@ git remote add origin git@$ourHost:$ourAcct/$ourPrj.git
     git commit --amend # Edit a (LOCAL) commit msg : invoke default editor.
     git commit --amend -m 'New message.' #... same, but in place.
     git rev-parse HEAD # hash of current state
-    git rev-list HEAD  # hash list of up to 40 most recent revisions
+    git rev-list HEAD  # hash list of all commits reachable from HEAD, most recent first; limit with -n $n
     # Conventional commit message:
     ####################################################################
-    # <type>[(optional scope)]:<description having imperative tone>
+    # <type>[(optional scope)][!]: <description having imperative tone>
     #
     # [optional body]       # Motivation and other context
     #
@@ -124,7 +124,7 @@ git remote add origin git@$ourHost:$ourAcct/$ourPrj.git
         git pull origin main ## Does --rebase per the config setting
 
     # Rebase onto self : Squash current onto former self : Cleanup local history of a branch
-        git rebase -i feature/x # Choice 1. Rebase *all* commits unique to feature/x to its tip
+        git rebase -i main      # Choice 1. Squash *all* commits unique to feature/x (while on it); also rebases onto main
         git rebase -i HEAD~$n   # Choice 2. Squash the most recent n commits of *current* branch to its (n+1)th back from HEAD
 
 #########
@@ -146,96 +146,23 @@ git remote add origin git@$ourHost:$ourAcct/$ourPrj.git
 ############################################
 ## MERGE source (feature) into target (main) 
 
-	# Minimal +programmatic : All conflicts resolved by source overwrite target.
-	git checkout master
-	git merge --squash -X theirs $source # PREVENTS the COMMIT; squashes all to STAGING only.
-	git commit -F - <<-'EOF'
-	...
-	EOF
+    # 1. Create feature from tip of main
+    git checkout main
+    git pull
+    git checkout -b $feature
+    # ... work, then ...
+    git add .
+    git commit -m "$message"
 
-	# Full +manual : Resolve each source/target conflict line-by-line, file-by-file
-    git status              # Ensure working dir is clean; no uncommitted changes
-    git checkout $target    # Switch to target : MERGE WHILE HERE 
-    git pull origin $target # Pull latest changes of target from its remote 
-    git merge $source       # Merge source (feat) into target (main). See below for conflict resolution
-    # Else with squash : squash all source commits
-    git merge --squash $source # Squash prevents commit; only stages the changes 
-    git commit -m "Merge a squashed $source"
+    # 2. Merge feature into main : Keeps the work of both; feature wins wherever they conflict
+    git checkout main
+    git pull
+    git merge -X theirs $feature
+    # ... test, then ...
+    git push
 
-        # OPTIONAL : Previews (prior to commit)
-        git merge --no-commit --no-ff $source   # Preview the merge
-        git merge-base $target $source          # Find point of divergence 
-        # OPTIONAL : Visualize the divergence of BRANCH from common ancestor : <merge-base>..BRANCH
-        git log --graph --oneline $(git merge-base $target $source)..$target 
-        git log --graph --oneline $(git merge-base $target $source)..$source
-        # OPTIONAL : Show how many commits each branch has since diverging
-        git rev-list --count $target..$source   # commits only in source
-        git rev-list --count $source..$target   # commits only in target
-        # OPTIONAL : Show the actual changes that would be merged
-        git diff $target..$source
-
-    	# Conflict resolution
-		git merge $source 
-			# -s recursive Default merge : Recursively merges branches with complex histories
-			# -X theirs : Polite : Attempts normal merge; selects $source only on conflict
-			# --strategy=theirs : Destroy everything of $target not in $source
-			#
-			vi $a_conflicted_file
-			# Resolve conflicts per file:
-			# <<<<<<< HEAD
-			# your changes from target branch
-			# =======
-			# incoming changes from source branch
-			# >>>>>>> source
-			git add $the_resolved_conflict
-			git commit 
-
-    # Test normal merge
-    git merge $source #... then inspect/resolve conflicts...
-    git merge --abort # Abort the merge
-
-    # Test -X theirs (strategy) merge : source (feat) overwrites target (main)
-    git merge -X theirs $source #... then inspect the pending result
-    git reset --hard HEAD~1 	#... then revert to pre-merge state
-
-    # Test -s theirs strategy
-    git merge -s theirs $source
-    # Inspect result...
-    
-    # Check out main's version
-    git checkout --ours $conflicted_file
-    #... consider AND/OR ...
-    git checkout --theirs $conflicted_file
-    git add $conflicted_file
-    # ... choose, then go to next conflict ...
-    git checkout --theirs $next_conflicted_file
-    git add $next_conflicted_file
-    
-    #... when done ...
-    git commit 
-
-    # Check out feature's version 
-
-    # See both versions
-    git diff --ours
-    git diff --theirs
-
-    # 1. Abort the current merge (if conflicted)
-    git merge --abort
-    # OR (if you already committed the merge)
-    git reset --hard HEAD~1  # undo last commit
-
-    # 2. Ensure clean state
-    git status  # should show "nothing to commit, working tree clean"
-
-    # When merged and happy ...
-    git push origin $target # Push the merge
-
-    # Show the common ancestor (merge base):
-    # Then diff each side from that:
-    git diff $(git merge-base $target $source)..$source
-    git diff $(git merge-base $target $source)..$target 
-    # Demo : https://chatgpt.com/share/685f4353-2090-8009-bcb8-6f646190e5c0 
+    # 3. Delete the merged feature branch
+    git branch -d $feature
 
 ## Merge source (of another project) into target
     git clone $target
@@ -243,7 +170,7 @@ git remote add origin git@$ourHost:$ourAcct/$ourPrj.git
     git remote add upstream $source_url
     git fetch upstream $source_branch
     git checkout -b $new_target_local_branch
-    git merge upstream/$source_branch
+    git merge upstream/$source_branch # If no common history, then add --allow-unrelated-histories
     git push -u origin $new_target_local_branch
 
 ################################################################
@@ -255,7 +182,7 @@ git remote add origin git@$ourHost:$ourAcct/$ourPrj.git
     git pull
     git rebase $target # Affects only source branch; commit history is linear
 
-        # On conflict, resolve as with merge, but added --confinue
+        # On conflict, resolve as with merge, but added --continue
         vi $conflicted_file 
         git add $conflicted_file
         git commit 
@@ -274,11 +201,11 @@ git remote add origin git@$ourHost:$ourAcct/$ourPrj.git
     ## Option A if want remote to OVERWRITE LOCAL
     git fetch origin
     git reset --hard origin/$branch # Destroys all local changes
-    ## Option B. If want to PRESERVE LOCAL changes
+    ## Option B. If want to PRESERVE LOCAL changes : UNCOMMITTED only; reset destroys local commits. To keep those: git pull --rebase
     git stash           # Stash local
     git fetch origin
     git reset --hard origin/$branch
-    git stash apply     # Apply local stash, overwriting remote.
+    git stash apply     # Merge local stash into the working copy; may conflict.
 
     # REBASE feature branch such that its history follows main
     git checkout feature
@@ -291,7 +218,7 @@ git remote add origin git@$ourHost:$ourAcct/$ourPrj.git
     git help VERB    # big help; html if so @ git config
     git VERB --help  # big help
     git VERB -h      # small help; options for VERB
-    man git VERB     # man page for verb AKA porcelain (high-level) command.
+    man git-VERB     # man page for verb AKA porcelain (high-level) command.
 
 ###############
 ## CLONE a repo  
@@ -300,18 +227,18 @@ git remote add origin git@$ourHost:$ourAcct/$ourPrj.git
     # Details
     git clone ${PROTO}://${REPO_URI}.git                # TO ./REPONAME
     git clone ${PROTO}://${REPO_URI}.git ${FOLDER}.git  # TO a specific (new) local FOLDER
-    git clone --branch ${BR} ${PROTO}://${REPO_URI}.git # TO a specifid local BRANCH 
+    git clone --branch ${BR} ${PROTO}://${REPO_URI}.git # Checkout BRANCH instead of the remote's default 
     # Shallow : 1 commit only (most recent)
     git clone --depth=1 --branch=master ${REPO_URI}.git  # shallow; history of commits = 1
     # Git PROTOCOLs (SSH|HTTPS)
     git clone ssh://[user@]server/project.git    # ssh 
-    #git clone [user@]server:project.git          # ssh : NOT @ `git clone ...`
+    git clone [user@]server:project.git          # ssh : scp-like syntax; NOT valid with ssh:// prefix
     git clone https://[user@]server/project.git  # https
-    git clone git://[user@]server/project.git    # git : fastest but NOT encrypted
+    git clone git://server/project.git           # git : often fastest, but NEITHER encrypted NOR authenticated
 
     cd $project
 
-    # Add origin : SSH mode 
+    # Add origin : SSH mode (Already exists if cloned; then use `git remote set-url origin ...`) 
     git remote add origin git@${server}:${path}.git
 
     # SSH login sans creds prompts : User is *always* "git", not your username
@@ -334,16 +261,16 @@ git remote add origin git@$ourHost:$ourAcct/$ourPrj.git
     git push -u origin main # initial : -u, --set-upstream
     git push    
 
-
-    # CLONE all content of current project's latest commit to a folder (./to-here) of another project.
-        git archive --prefix=to-here/ HEAD |tar -x -C /path/to/target/project
-
     # CLONE a FOLDER of a repo 
     
-        # Easy way : SVN : export
+        # Easy way : SVN : export : NOT @ GitHub, which removed SVN support 2024-01-08
         svn export $path/trunk/$folder
         
-        # Else : Git : Sparse Checkout 
+        # Else : Git : Sparse Checkout
+        git clone --filter=blob:none --sparse $url $path
+        cd $path
+        git sparse-checkout set $folder # Includes files (only) of root folder
+        # Else the older, manual way 
         git init $path
         cd $path
         git remote add origin ${proto}${server}:${acct}/${prj}.git
@@ -351,23 +278,22 @@ git remote add origin git@$ourHost:$ourAcct/$ourPrj.git
         echo "finisht/*" >> .git/info/sparse-checkout
         git pull --depth=1 origin master
 
-
 #################
 ## INIT a PROJECT
     mkdir $prj 
     cd $prj
     vim .gitignore      # Create/Edit 
     git config --list   # Get config
-    # (Re)Set local config k-v
-    git config init.defaultbranch=$name
-    # Add local config k-v
-    git config user.project ${PWD##*/}
+    # Set default branch name of new repos
+    git config --global init.defaultBranch $name
     # Initialize
     git init --initial-branch=$name
+    # Add local config k-v
+    git config user.project ${PWD##*/}
     # Order matters:
     git add -u
     git add .
-    git commit -C "Init @ $(date -u '+%Y-%m-%dT%H:%M:%SZ')"
+    git commit -m "Init @ $(date -u '+%Y-%m-%dT%H:%M:%SZ')"
     
     # Commit pattern:
     git add -u && git add . && git commit -m "$msg @ $(date -u '+%Y-%m-%dT%H:%M:%SZ')"
@@ -378,7 +304,7 @@ git remote add origin git@$ourHost:$ourAcct/$ourPrj.git
     # SSH login 
     ssh -T -i ~/.ssh/gitlab_$(git config user.account) $git_at_host
     # Push
-    git push origin master
+    git push origin $name
 
     # Set network params for SSH mode
     proto='git@'
@@ -411,8 +337,8 @@ git remote add origin git@$ourHost:$ourAcct/$ourPrj.git
 ########################################################
 ## SEARCH for content against (all) files of the project
     git grep PATTERN [PATH]  # e.g., ...  
-    git grep 'terminal.*' */*.go  # find all occurrences of 'terminal.*' in all .go files
-    git grep -e 'foo' --and \ (-and bar -and baz \)  # "foo" and "bar" or "baz"
+    git grep 'terminal.*' -- '*.go'  # find all occurrences of 'terminal.*' in all .go files
+    git grep -e 'foo' --and \( -e bar --or -e baz \)  # Lines having "foo" and ("bar" or "baz")
         # Prepend line numbers @ grep search
         git config --global grep.lineNumber true  
 
@@ -431,20 +357,19 @@ git remote add origin git@$ourHost:$ourAcct/$ourPrj.git
     git checkout -b $feature # create AND checkout temp development branch
     # 2. Do work : Many commit okay, but DO NOT PUSH any.
     # 3. REBASE interactively:
-    # If you had 5 commits, then "HEAD~4" to squash all into one:
-    git rebase -i HEAD~4
+    # If you had 5 commits, then "HEAD~5" to squash all into one:
+    git rebase -i HEAD~5
     #... in the editor, set the oldest (1st-listed) commit to "pick" and all others (below) to "squash" ("s")
 
     # Programmatically:
-    _max_squash=$(( $( git rev-list --count HEAD ) - 1 )) # commits count less 1.
-    git add .*;git add -A;git commit -m 'x'
-    # Merge into main (at HEAD)
+    git add -A;git commit -m 'x'
+    # Rebase onto main, then squash only the commits unique to feature
     git rebase $main
-    git rebase -i HEAD~$_max_squash 
+    git rebase -i $main 
     # Example command+syntax @ vim (automatic edit, during rebase) 
     :2,7s/pick/s/g  #... to squash commits 2-7
     git checkout $main
-    git merge $feature # Adds merge-commit history of feature to main
+    git merge $feature # Fast-forward; no merge commit
 
 ## CI/CD WORKFLOW 
     # MODIFY @ feature branch, NOT master branch  
@@ -466,19 +391,19 @@ git remote add origin git@$ourHost:$ourAcct/$ourPrj.git
         # local versioning is per branching; checkout temp/disposable branches,  
         # as needed, and/or use an out-of-band copy/versioning process  
         # SQUASH (REBASE) when "done":  
-            git add .* ; git add -A ; git commit -m 'x'  
-            git rebase -i HEAD~$(( $( git rev-list --count HEAD ) - 1 )) # (No. of commits) - 1  
+            git add -A ; git commit -m 'x'  
+            git rebase -i master # Only the commits unique to this branch  
             # vi command syntax, @ auto-edit, during rebase process:  
             :2,7s/pick/s/g  # E.g., to squash commits 2-7;  
             # That is, ALWAYS leave the first (top) as 'pick'; change all others to 's'.  
 
 ## RESTORE file mod times (mtime) of all files (after git ... destroys them)
     # https://stackoverflow.com/questions/2458042/restore-a-files-modification-time-in-git/22638823#22638823 
-    git log --pretty=%at --name-status --reverse \
-        |perl -ane '($x,$f)=@F;next if !$x;$t=$x,next if !defined($f)||$s{$f};$s{$f}=utime($t,$t,$f),next if $x=~/[AM]/;' 
+    git log --pretty=%at --name-status \
+        |perl -ane '($x,$f)=@F;next if !$x;$t=$x,next if !defined($f);next if $s{$f};$s{$f}=utime($t,$t,$f) if $x=~/[AM]/;' 
 
 ## TAG : Used @ Golang Modules  https://git-scm.com/book/en/v2/Git-Basics-Tagging 
-    tag=1.2.3
+    tag=v1.2.3                  # Go modules require the "v" prefix
     git tag                     # List tags
     git tag -l "v1.2*"          # List per filter
     git show $tag               # Show tag-related info 
@@ -539,7 +464,7 @@ git remote add origin git@$ourHost:$ourAcct/$ourPrj.git
     # ADD UPSTREAM (to corroborate @ FORK) 
     git remote add upstream https://github.com/$original_acct_slash_repo.git
     # REMOVE upstreams
-    git remote rm upstream  # remove ALL remote upstreams
+    git remote rm upstream  # remove the remote named "upstream"
     # VERIFY/SHOW remote(s)
     git remote -v 
 
@@ -566,8 +491,8 @@ git remote add origin git@$ourHost:$ourAcct/$ourPrj.git
     git log --pretty=format:"%h - %an, %ar : %s" # https://git-scm.com/book/en/v2/Git-Basics-Viewing-the-Commit-History#pretty_format
  
     git reflog      # HEAD and branch references
-    git shortlog    # current commits by current user in chronological order
-    git shortlog -s # Number of commits by current user
+    git shortlog    # commits reachable from HEAD, grouped by author
+    git shortlog -s # Number of commits per author
 
 ##################################################################################
 ## REVISION SELECTION  https://git-scm.com/book/en/v2/Git-Tools-Revision-Selection
@@ -584,7 +509,8 @@ git remote add origin git@$ourHost:$ourAcct/$ourPrj.git
     # DO not commit changes while in this state. 
 
     # PERMANENT
-    git checkout $commitSHA1 .   # This will apply changes to the whole tree. 
+    git checkout $commitSHA1 .   # Restore all files of that commit; files added since then remain.
+    git restore --source=$commitSHA1 --staged --worktree . # Same, but also removes (tracked) files added since. 
     # Execute @ git project root. If @ sub dir, then changes only that
     # Else CAN commit thereafter.
 
@@ -616,6 +542,7 @@ git remote add origin git@$ourHost:$ourAcct/$ourPrj.git
 ######################
 ## CONFIG : READ/WRITE
     # Default: list all; locals are last
+    # (Since v2.46, these forms are deprecated in favor of subcommands: git config list|get|set|unset)
     git config --list [--system|--global|--local] 
     # Get/Set config k-v 
     git config [--global] user.name "YOUR NAME"
@@ -628,12 +555,14 @@ git remote add origin git@$ourHost:$ourAcct/$ourPrj.git
     ~/.gitconfig    # per user    : --global
     /etc/gitconfig  # per system  : --system
 
-        # --global @ Git-for-Windows
+        # --system @ Git bundled with GitHub Desktop (app version varies)
         "%USERPROFILE%\AppData\Local\GitHubDesktop\app-0.7.2\resources\app\git\mingw64\etc"
+        # --global @ Git-for-Windows
+        "%USERPROFILE%\.gitconfig"
         # --global @ Cygwin 
         "~/.gitconfig"
         # --system @ Git-for-Windows
-        "%ProgramFiles%\Git\mingw64\etc"
+        "%ProgramFiles%\Git\etc\gitconfig"
 
     git config --global push.default current  
     # so, ... 
@@ -643,12 +572,12 @@ git remote add origin git@$ourHost:$ourAcct/$ourPrj.git
     git config --global core.excludesfile  '~/.gitignore_global'
 
     # set editor
-    # DEFAULT is set by shell $EDITOR Env. Var. [UNSET @ Cygwin]
+    # Precedence: $GIT_EDITOR, core.editor, $VISUAL, $EDITOR [UNSET @ Cygwin], else compiled default (usually vi)
     git config --global core.editor vim
     git config --global core.editor "'C:/Program Files/Notepad++/notepad++.exe' -multiInst -nosession"
 
     # git diff : spaces-per-tab; set to 3 (it uses less utility)
-    git config --global core.pager 'less -x1,3'
+    git config --global core.pager 'less -x1,4'
 
     # set line-endings 
     # Linux/Mac
@@ -662,10 +591,10 @@ git remote add origin git@$ourHost:$ourAcct/$ourPrj.git
     git config --global core.safecrlf false  # else, on 'git add...', err:
         "fatal: LF would be replaced by CRLF in README.md"
 
-    # Help [also @ irc.freenode.net]
+    # Help [also @ irc.libera.chat, #git]
     git help <verb>
     git <verb> --help
-    man git -<verb>
+    man git-<verb>
 
     git config --list
     git help config
@@ -679,21 +608,21 @@ git remote add origin git@$ourHost:$ourAcct/$ourPrj.git
     ssh-keygen -t ed25519 -C "$(git config user.email)" -f $keypath
 
     # Re(Set) passphrase 
-    ssh-keygen -p -P $old -P $new -f $keypath
+    ssh-keygen -p -P $old -N $new -f $keypath
 
     # Fingerprint (fpr)
     # Show fpr of any key (public/private have common fpr)
     ## -v show visual in addition to the hash.
-    ssh-keygen [-E md5|sha1(default)] -l[v] -f $keypath
-    # Show fpr of (remote) host(s) : VALIDATE host ON FIRST CONNECT
-    ssh-keygen [-E md5|sha1(default)] -l[v] -f $keypath
+    ssh-keygen [-E md5|sha256(default)] -l[v] -f $keypath
+    # Show fpr of (remote) host(s) : VALIDATE host ON FIRST CONNECT : Compare with those published by the host's owner
+    ssh-keyscan $host |ssh-keygen [-E md5|sha256(default)] -l[v] -f -
 
     # Copy/Paste user's PUBLIC key (*.pub) to remote:
-    # Web GUI @ https://gitlab.com/-/profile/keys
+    # Web GUI @ https://gitlab.com/-/user_settings/ssh_keys
 
     # LOGIN : Create SSH tunnel for Git traffic (Must disable TTY/PTY allocation; -T) 
         ssh -Ti $keypath git@github.com # -v[v[v[v]]]; verbosity (levels)
-        ssh -T gitlab # If ~/.ssh/config has "Host: gitlab" having "IdentifyFile ~/.ssh/gitlab_acct_foo"
+        ssh -T gitlab # If ~/.ssh/config has "Host gitlab" having "IdentityFile ~/.ssh/gitlab_acct_foo"
         # Optionally setup git config : Requires Git 2.10+
         git config core.sshCommand "ssh -o IdentitiesOnly=yes -i $keypath -F /dev/null"
 
@@ -706,12 +635,12 @@ git remote add origin git@$ourHost:$ourAcct/$ourPrj.git
     # 1.c List bundle content (from anywhere) : Smoke test the bundle
     git bundle list-heads $repo.bundle 
     # 2. Clone (Extract from) bundle and push to destination host.
-    git clone $repo.bundle $repo
-    cd $repo
-    git remote add origin https://$new_host/$repo.git
+    git clone --bare $repo.bundle $repo.git # Else (sans --bare) only the default branch is local, so only that is pushed
+    cd $repo.git
+    git remote set-url origin https://$new_host/$repo.git
     # If "Host githostx" params declared at ~/.ssh/config, then ...
-    git remote add origin githostx:$repo.git #... using SSH mode.
-    git push -u origin --all
+    git remote set-url origin githostx:$repo.git #... using SSH mode.
+    git push origin --all
     git push origin --tags
 
     # Other git operations on a *.bundle
@@ -727,12 +656,13 @@ git remote add origin git@$ourHost:$ourAcct/$ourPrj.git
     # 1. From source
     git clone --mirror host1:$repo.git # --bare instead here does about same (less ancillary objects)
     # 2. To destination 
+    cd $repo.git
     git remote set-url origin host2:$repo.git
     git push --mirror origin 
 
 ###############################################
 ## BARE : git clone --bare : Use to host a repo
-    # Like mirror, but all remote references (push, pull, ...) are purged.
+    # Like mirror, but only branches and tags, and sans fetch refspec, so `git fetch` does not update its branches.
     # - At host2
     git clone --bare host1:$repo.git 
     cd $repo.git            # Contains the database and meta only; all packed away
@@ -771,20 +701,20 @@ git remote add origin git@$ourHost:$ourAcct/$ourPrj.git
         sudo -u git chmod 700 $alt/.ssh
         sudo -u git chmod 600 $alt/.ssh/authorized_keys
         # SSH-mode setup : The git admin appends clients' key(s) to authorized keys file of this Git host (git@host)
-        sudo -u git cat $public_key_of_client >> ~/.ssh/authorized_keys
+        cat $public_key_of_client |sudo -u git tee -a $alt/.ssh/authorized_keys
         # Add content                                                   Use Case
         # -----------                                                   --------
         sudo -u git git init --bare    $alt/repos/$repo.git             # New, empty repo
-        sudo -u git git clone --bare   https://example.com/$repo.git    # Existing repo : Remotes are purged
-        sudo -u git git clone --mirror https://example.com/$repo.git    # Existing repo : Remotes are preserved
+        sudo -u git git clone --bare   https://example.com/$repo.git $alt/repos/$repo.git # Existing repo : Branches and tags only
+        sudo -u git git clone --mirror https://example.com/$repo.git $alt/repos/$repo.git # Existing repo : All refs; can sync by `git remote update`
         # Test local access 
         sudo -u git git-upload-pack /srv/git/repos/$repo.git  #...hangs; ok.
         # Test ssh access
         ssh -Ti $client_key git@$(hostname -f) "git-upload-pack '/srv/git/repos/$repo.git'"
 
         # 2. At remote client(s) : `git clone|pull|push|... `
-        ssh -T git@$host 'git --version'                  # Smoke test access 
-        git ls-remote git@$host$:/srv/git/repos/$repo.git # List content
+        ssh -T git@$host 'git --version'                  # Smoke test access : "unrecognized command" is success; git-shell refuses all but Git's server-side commands
+        git ls-remote git@$host:/srv/git/repos/$repo.git # List content
         git clone git@$host:/srv/git/repos/$repo.git      # Clone repo from the host (origin)
 
 
@@ -798,12 +728,12 @@ git remote add origin git@$ourHost:$ourAcct/$ourPrj.git
         Branch              Dynamic reference that moves with HEAD
         Remote Reference    To code that is elsewhere 
 
-        # ORIGIN : origin is keyword referencing the REMOTE (upstream) repo. 
+        # ORIGIN : origin is the default name (not a keyword) for the REMOTE repo cloned from. 
             origin  # Declared, usually during project setup: `git remote add origin $url.git`
 
         # Plumbing (lower-level) commands
             git ls-tree -r HEAD --name-only # List all files of HEAD 
-            git ls-files # Files in index and working tree 
+            git ls-files # Files in index (tracked)
 
         # Git Internal Environment Variables
         ## https://git-scm.com/book/en/v2/Git-Internals-Environment-Variables
@@ -830,14 +760,14 @@ file1=f1
 master=master
 feature=feature/x
 
-echo === TEARDOWN;temp;rm -rf ${repo:___REPO_UNSET___};rm -rf ${repo:___REPO_UNSET___}clone
+echo === TEARDOWN;temp;rm -rf ${repo:-___REPO_UNSET___};rm -rf ${repo:-___REPO_UNSET___}clone
 
 mkdir -p $repo
 cd $repo
 
 ## Reference
 
-git init
+git init -b $master
 echo 1 > $file1
 git add $file1
 git commit -m c1
@@ -886,7 +816,7 @@ git log --oneline --decorate --all --graph  # HEAD of master now at c4; HEAD of 
 
 cd ../${repo}clone   
 git fetch origin                            # Fetch remote objects *not* already here (some refs remain obsolete); does *not* affect local state 
-git log --oneline --decorate --all --graph  # c4 added, but HEAD remains where it was, at c2, *diverged* from origin/master
+git log --oneline --decorate --all --graph  # c4 added, but HEAD remains where it was, at c2, *behind* origin/master
 
 ## Fast Forward
 
@@ -909,8 +839,9 @@ git commit -m 'c? : Rebase at cloned : new file ('"$file2"')'   # HEAD of master
 git fetch origin
 git rebase origin/master                    # re-base : Move a set of commits to another commit
 
-git remote set-head origin -a               # Safe, read-only fix to Git quirk (fails to update origin/HEAD); 
+git remote set-head origin -a               # Safe (sets only the local ref origin/HEAD) fix to Git quirk (fails to update origin/HEAD); 
                                             # Clone now sees origin/HEAD at c5
 
 # 1. By default, git fetch does not update symbolic refs like origin/HEAD. This is a long-standing quirk of Git.
+#    Since v2.48, fetch creates origin/HEAD if missing, but does not update an existing one unless configured (remote.origin.followRemoteHEAD).
 # 2. Divergence of clone from origin will remain until conflicts resolved on git pull/push; seen by git status too.
