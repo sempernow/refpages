@@ -23,6 +23,10 @@ getrefs() {
     tmp(){ find /c/TEMP -type d -ctime -.003  -iname 'tmp.*' |tail -n1; }
     [[ -d $(tmp) ]] || refsync temp
 
+    # (Re)Build HTML from MD
+    REQUIREs md2html &&
+        find ./REFs -type f -iname '*.md' -exec md2html "{}" \;
+
     # Copy content to this project's REFs folder
     cp -p $(tmp)/* REFs/
 
@@ -57,11 +61,11 @@ normalize(){
 
 index() {
     # Purge obsolete MD/HTML, and then refresh HTML
-    REQUIREs md2html.exe || exit
+    REQUIREs md2html || exit
     rm _index.md index.md *.html 2>/dev/null
     pushd ./REFs
     rm index.md *.html 2>/dev/null
-    find . -type f ! -path './.git/*' -iname '*.md' -exec md2html.exe "{}" \;
+    find . -type f ! -path './.git/*' -iname '*.md' -exec md2html "{}" \;
 
     # Strip namespace used for the distributed source reference files
     fname 'REF.'
@@ -89,7 +93,7 @@ index() {
     cat _index.md >>index.md
     
     # Process md2html 
-    md2html.exe index.md
+    md2html index.md
     
     # Delete markdowns
     find . -type f ! -path './.git/*' -iname '*.md' -and ! -iname 'README.md' -exec rm "{}" \+
@@ -98,7 +102,7 @@ index() {
 }
 
 links() {
-    # Replace Win-configured URIs of md2html.exe with their local-project equivalents.
+    # Replace Win-configured URIs of md2html with their local-project equivalents.
     #sed -i 's#https://sempernow.github.io/web#/refpages#g' index.html
     find . -type f ! -path './.git/*' -iname '*.html' -exec sed -i 's#https://sempernow.github.io/web#/refpages#g' "{}" \+
 }
