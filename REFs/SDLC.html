@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <title>SDLC</title>
+    <link rel="icon" href="https://sempernow.github.io/refpages/sa/favicon.png">
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/normalize.css">
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/main.css">
+    <!--
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/dev.css">
+    -->
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/hljs.github.min.css">
+    <style>
+
+    </style>
+    <script src="https://sempernow.github.io/refpages/sa/js/hl.min.js"></script>
+    <script>hljs.highlightAll()</script>
+</head>
+<body>
+    <main>
+        <h1>Q:</h1>
+
+<p>In real life, we never see SDLC handled as <a href="https://www.geeksforgeeks.org/software-engineering/software-development-life-cycle-sdlc/">https://www.geeksforgeeks.org/software-engineering/software-development-life-cycle-sdlc/</a>. Rather we arrive to find dev, test, staging and prod, if we're lucky and if luckier we find dev test and staging treated as SDLC, with success having a hash from dev that gets released and deployed to prod</p>
+
+<h1>A:</h1>
+
+<p>You're right, and I think the reason is that the textbook and the real world describe different things under the same name.</p>
+
+<p>The GeeksforGeeks version is a <strong>process model</strong>: the phases of <em>work</em> (requirements, design, build, test, deploy, maintain). What you find on the ground is an <strong>environment topology</strong>: the places code <em>sits</em>. Organizations take the environments as their SDLC because environments are concrete, you can provision and audit them, while phases are just intentions. So &quot;testing&quot; stops being an activity and turns into &quot;the thing that happens in the test cluster,&quot; which is a different claim.</p>
+
+<p>The luckier case you describe, where one hash built in dev is what ends up in prod, isn't really SDLC either. It's the <strong>artifact lifecycle</strong>, build-once-promote-many. And it's the only part with real integrity, because it's the only part that can be checked mechanically. A few things decide whether it actually holds:</p>
+
+<ul>
+<li><strong>Environments have to differ only by config.</strong> If staging needs a rebuild because something was baked in at build time, the hash promise is broken and nobody notices. Config has to be injected at deploy time (12-factor, Helm values, Kustomize overlays) for &quot;same SHA&quot; to mean &quot;same behavior.&quot;</li>
+<li><strong>Promote by digest, not tag.</strong> <code>:v1.4.2</code> or <code>:staging</code> can be re-pointed, and <code>@sha256:...</code> can't. Plenty of shops say they promote artifacts when they're really promoting mutable tags.</li>
+<li><strong>Staging drifts.</strong> It's usually smaller, has different data and has been hand-patched by someone at 2 a.m. So &quot;passed staging&quot; is weaker evidence than people treat it as, unless staging is rebuilt from the same IaC as prod.</li>
+<li><strong>The textbook phases don't vanish, they move.</strong> In federal and DoD work, requirements, design and risk analysis live in the SSP, the change control board and the ATO package, mostly cut off from the pipeline. The paperwork lifecycle and the artifact lifecycle run side by side and rarely meet.</li>
+</ul>
+
+<p>That last point is why the continuous-ATO idea (DoD's cATO, Iron Bank-style hardened images, SLSA provenance, cosign signatures, SBOMs attached to the digest) is interesting. It tries to make the pipeline itself the controlled, accredited object, so the evidence for each &quot;phase&quot; is produced and tied to that hash automatically. The textbook model's gates become attestations on the artifact.</p>
+
+<p>So I'd put it this way: the textbook SDLC is how work <em>should</em> flow, environments are where code <em>lives</em>, and <strong>the promoted hash is the one thread that runs through both</strong>. Mature orgs make that thread carry the evidence. Everyone else has the environments and calls it a lifecycle.</p>
+
+<p>Have you seen anywhere actually close the gap between the change-control side and the pipeline, or does the CCB still sign off on a ticket that only loosely refers to the digest?</p>
+
+<hr>
+
+<p>Use <strong>trunk-based development with artifact promotion</strong>: branches say <em>what code exists</em>, environments say <em>which build is running where</em>, and they're <em>tracked separately</em>. Two branches can't map onto four environments, so the mapping has to live somewhere other than Git branches.</p>
+
+<p><strong>Feature branches → ephemeral environments</strong>
+- Each MR gets a short-lived preview environment (GitLab Review Apps, or a namespace per MR on k0s), torn down on merge or close.
+- These are disposable and don't count as one of your four.</p>
+
+<p><strong>Merge to main → one build, one digest</strong>
+- Every merge to main builds the artifact once, signs it and attaches the SBOM.
+- That digest is the unit of promotion from here on. <strong>Nothing rebuilds.</strong></p>
+
+<p><strong>Dev → auto-deploy from main</strong>
+- Every green main build goes to dev. Dev just means &quot;the tip of main, running.&quot;</p>
+
+<p><strong>Test → staging → prod: promote the same digest</strong>
+- Promotion is a gated step, not a merge. The same <code>@sha256:...</code> moves forward with <strong><em>each environment's own config injected at deploy time</em></strong>.
+- Gates get stricter as you go: automated tests for test, manual approval or a change ticket for staging, protected-environment approvers for prod.</p>
+
+<p><strong>Release identity: tags on main</strong>
+- When a digest is promoted to staging as a candidate, you tag the main commit (<code>v1.4.0</code>).
+  The tag points to the commit, and the commit maps to the digest.</p>
+
+<p><strong>Where environment state lives</strong>
+That's the part branches used to fake. You have two options:
+- <strong>GitOps deploy repo</strong> (or a <code>deploy/</code> directory) with an overlay per environment, each pinning a digest.
+  Promotion is an MR that bumps the digest in <code>overlays/staging</code>.
+  That MR is your change record, with approvers, diff and timestamp, and it's the thing a CCB can sign.
+  It also closes the gap from my last answer.
+- <strong>Pipeline-native:</strong> GitLab Environments with manual, protected deploy jobs
+    against a pipeline that has already built the artifact.<br>
+    It's simpler, but the history lives in GitLab rather than Git.</p>
+
+<p><strong>Hotfixes</strong>
+- The default is to fix forward on main and promote fast.
+- If main has moved on with unreleasable work, cut a short-lived <code>release/1.4</code> branch from the <code>v1.4.0</code> tag, fix it, tag <code>v1.4.1</code>, promote, then cherry-pick the fix back to main and delete the branch. This is the only time a branch outlives a feature.</p>
+
+<p><strong>Feature flags</strong>
+- Flags separate <em>deploy</em> (code is in prod) from <em>release</em> (users see it).
+  That's what lets main always be deployable even with half-finished work merged in.</p>
+
+<p>A minimal GitLab sketch (Sans GitOps):</p>
+
+<pre><code class="language-yaml">build:
+  stage: build
+  rules: [{ if: '$CI_COMMIT_BRANCH == &quot;main&quot;' }]
+  script:
+    - docker build -t $IMG:$CI_COMMIT_SHA .
+    - docker push $IMG:$CI_COMMIT_SHA
+    - echo &quot;DIGEST=$(crane digest $IMG:$CI_COMMIT_SHA)&quot; &gt; build.env
+  artifacts: { reports: { dotenv: build.env } }
+
+.deploy:
+  script: ./deploy.sh &quot;$IMG@$DIGEST&quot; &quot;$CI_ENVIRONMENT_NAME&quot;
+  resource_group: $CI_ENVIRONMENT_NAME
+
+deploy_dev:     { extends: .deploy, stage: dev,     environment: dev }
+deploy_test:    { extends: .deploy, stage: test,    environment: test,    when: manual }
+deploy_staging: { extends: .deploy, stage: staging, environment: staging, when: manual }
+deploy_prod:    { extends: .deploy, stage: prod,    environment: prod,    when: manual }  # protected env + approvers
+
+</code></pre>
+
+<p>The anti-pattern to avoid is a branch per environment (<code>dev</code>, <code>test</code>, <code>staging</code>, <code>prod</code>), where promotion is merging between them. Every merge is a rebuild, the branches drift, and &quot;what's in prod&quot; becomes a diff instead of a digest.</p>
+
+<p>Those <code>deploy_*</code> jobs <strong>push</strong>. That is, <code>deploy.sh</code> talks to the cluster directly.</p>
+
+<p>If instead we use GitOps (ArgoCD or Flux) you <strong>switch to a pull model</strong>,
+and the CI jobs stop deploying anything.
+They shrink into <strong>promote</strong> jobs whose only output is a Git commit (or MR) to the deploy repo.
+Argo or Flux never reads CI; it reads the repo.</p>
+
+<p>So there are two separate places:</p>
+
+<p><strong>1. Deploy Repo : Holds the environment definition</strong>, and it's more than env vars:</p>
+
+<pre><code>deploy/
+  base/                    # Deployment, Service, etc. (shared)
+  overlays/
+    dev/kustomization.yaml
+    test/kustomization.yaml
+    staging/kustomization.yaml
+    prod/kustomization.yaml
+</code></pre>
+
+<pre><code class="language-yaml"># overlays/staging/kustomization.yaml
+resources: [../../base]
+images:
+  - name: myapp
+    newName: registry.example.com/myapp
+    digest: sha256:4f1c...        # the thing that gets promoted
+patches:
+  - path: replicas.yaml           # env-specific sizing
+  - path: ingress-host.yaml
+configMapGenerator:
+  - name: myapp-config
+    envs: [app.env]               # plain config
+# secrets: references only (ExternalSecrets / SOPS / SealedSecrets), never values
+</code></pre>
+
+<p>Each overlay is the environment's config (replicas, resources, hosts, config maps, secret references) plus one pinned digest.
+Most promotions change only that digest line.</p>
+
+<p><strong>2. App Repo : CI <code>promote</code> jobs are thin writers:</strong></p>
+
+<p>The promote job clones the deploy repo so it can edit the overlay, commit the new digest and push.
+It’s a write path that happens to start with a clone. The only reader in normal operation is Argo or Flux.</p>
+
+<pre><code class="language-yaml">.promote:
+  image: registry.example.com/tools/kustomize-git
+  script:
+    - git clone https://oauth2:${DEPLOY_TOKEN}@gitlab.example.com/ops/deploy.git
+    - cd deploy/overlays/$CI_ENVIRONMENT_NAME
+    - kustomize edit set image myapp=registry.example.com/myapp@$DIGEST
+    - git commit -am &quot;promote $CI_ENVIRONMENT_NAME → $DIGEST ($CI_COMMIT_SHORT_SHA)&quot;
+    - git push        # dev/test: direct push
+    # staging/prod: push a branch + open an MR instead, so approval happens in the deploy repo
+
+promote_dev:     { extends: .promote, environment: dev }
+promote_staging: { extends: .promote, environment: staging, when: manual }
+promote_prod:    { extends: .promote, environment: prod,    when: manual }
+</code></pre>
+
+<ul>
+<li>Scope of <code>ops/deploy</code> is a design choice, and there are four common ways to draw it:
+
+<ol>
+<li>Per app <code>ops/deploy/app-x</code></li>
+<li>Per team <code>ops/deploy/team-abc</code></li>
+<li>Per cluster/fleet <code>ops/deploy/k8s-07</code></li>
+<li>Platform vs. Workloads:
+
+<ul>
+<li><code>ops/deploy/platform</code></li>
+<li><code>ops/deploy/apps</code></li>
+</ul></li>
+</ol></li>
+</ul>
+
+<p>Argo or Flux sees the commit, reconciles, and reports health.</p>
+
+<p><strong>Who owns what:</strong></p>
+
+<table>
+<thead>
+<tr>
+<th>Concern</th>
+<th>Lives in</th>
+</tr>
+</thead>
+
+<tbody>
+<tr>
+<td>Build, sign, SBOM, digest</td>
+<td>App repo CI</td>
+</tr>
+
+<tr>
+<td>Which digest is in which environment</td>
+<td>Deploy repo (Git history)</td>
+</tr>
+
+<tr>
+<td>Environment shape (sizing, hosts, config)</td>
+<td>Deploy repo overlays</td>
+</tr>
+
+<tr>
+<td>Approval for staging and prod</td>
+<td>MR approvals or protected branches on the deploy repo</td>
+</tr>
+
+<tr>
+<td>Applying it to the cluster</td>
+<td>Argo or Flux</td>
+</tr>
+
+<tr>
+<td>Secrets</td>
+<td>Vault or ESO; the repo holds references only</td>
+</tr>
+</tbody>
+</table>
+
+<p><strong>Some refinements:</strong></p>
+
+<ul>
+<li><strong>You can drop CI promotion for dev.</strong> Flux image automation or Argo CD Image Updater can watch the registry and bump dev's digest itself. Keep the higher environments as explicit MRs so there's a human-approved record.</li>
+<li><strong>Keep GitLab Environments anyway.</strong> They're cheap, and they give you a &quot;what's deployed where&quot; view and deployment approvals. Argo or Flux can post sync status back through notifications.</li>
+<li><strong>For compliance, the deploy-repo MR is your change record.</strong> Who approved it, exactly what changed (one digest) and when are all in Git. Argo or Flux shows that the cluster matches, and that's the evidence an assessor wants.</li>
+</ul>
+
+<p>So yes: the per-environment targets end up as nearly static config plus a digest pointer, and the deployer reads them.
+They just live in the deploy repo (ArgoCD/Flux) as manifests rather than as CI variables.</p>
+
+<hr>
+
+<h2>Deploy Repo(s)</h2>
+
+<p>The scope of a deploy repo is a design choice, and there are four common ways to draw it:</p>
+
+<table>
+<thead>
+<tr>
+<th>Scope</th>
+<th>Layout</th>
+<th>Good for</th>
+<th>Watch out for</th>
+</tr>
+</thead>
+
+<tbody>
+<tr>
+<td><strong>Per app</strong></td>
+<td><code>ops/deploy/app-x</code></td>
+<td>Strong isolation, simple permissions</td>
+<td>Repo sprawl, hard to see a whole environment at once</td>
+</tr>
+
+<tr>
+<td><strong>Per team</strong></td>
+<td><code>ops/deploy/team-a</code> holding that team's apps</td>
+<td>Matches ownership and approvals</td>
+<td>Shared dependencies between teams need coordination</td>
+</tr>
+
+<tr>
+<td><strong>Per cluster or fleet</strong></td>
+<td><code>ops/deploy/eks-03</code> holding everything that runs on a cluster</td>
+<td>One place that answers &quot;what's in prod&quot;</td>
+<td>Big blast radius; needs CODEOWNERS by path</td>
+</tr>
+
+<tr>
+<td><strong>Platform vs. workloads</strong></td>
+<td><code>ops/deploy/platform</code> + <code>ops/deploy/apps</code> (either of which can be split further)</td>
+<td>Separates cluster infrastructure from tenant apps</td>
+<td>Ordering between them (CRDs before the apps that use them)</td>
+</tr>
+</tbody>
+</table>
+
+<p>A common mature setup is the last one: a <strong>platform repo</strong> owned by the platform team and one or more <strong>workload repos</strong> owned by app teams.</p>
+
+<pre><code class="language-yaml">ops/platform/                      # cluster plumbing, platform team approves
+  clusters/
+    prod-east/                     # what's installed on this cluster
+    staging/
+  infrastructure/
+    ingress-nginx/
+    cert-manager/
+    external-secrets/
+    kube-prometheus-stack/
+    gitlab-runner/
+
+ops/apps/                          # tenant workloads, app owners approve by path
+  myapp/
+    base/
+    overlays/{dev,test,staging,prod}/
+  otherapp/
+    base/
+    overlays/{dev,test,staging,prod}/
+</code></pre>
+
+<p><strong>How the deployer finds things:</strong></p>
+
+<ul>
+<li><strong>Argo CD:</strong> an &quot;app of apps&quot; root Application per cluster, or better an <strong>ApplicationSet</strong> with a Git directory generator that creates one Application per <code>apps/*/overlays/&lt;env&gt;</code> automatically. Adding an app is then just adding a directory.</li>
+<li><strong>Flux:</strong> a <code>Kustomization</code> per path, chained with <code>dependsOn</code> so the platform (CRDs, controllers) reconciles before the workloads.</li>
+</ul>
+
+<p><strong>Making a shared repo safe:</strong></p>
+
+<ul>
+<li>Put CODEOWNERS on each path (<code>/myapp/overlays/prod/ @myapp-release-managers</code>) so one team can't change another team's prod pins.</li>
+<li>Use Argo CD <strong>AppProjects</strong>, or Flux with per-tenant service accounts, to limit which namespaces and resource kinds each app's manifests may touch. Repo permissions control who can <em>write</em>, and these control what the manifests are <em>allowed to do</em> on the cluster.</li>
+<li>Run validate-only CI on the repo (<code>kustomize build</code>, schema checks with kubeconform, policy checks with Conftest or Kyverno) so a broken manifest fails in the MR, not during reconciliation.</li>
+</ul>
+
+<p><strong>Subset vs. all:</strong> it's fine for a cluster to be fed by several repos. For example, <code>ops/platform</code> and <code>ops/apps</code> might both target prod while a vendor-supplied app comes from its own repo. The rule that keeps it sane is that <strong>each resource on the cluster has exactly one owning repo and path</strong>. Two repos managing the same object will fight, and Argo or Flux will flap between them.</p>
+
+<!-- 
+
+… ⋮ ︙ • ● – — ™ ® © ± ° ¹ ² ³ ¼ ½ ¾ ÷ × ₽ € ¥ £ ¢ ¤ ♻ ⚐ ⚑ ✪ ❤  \ufe0f
+☢ ☣ ☠ ¦ ¶ § † ‡ ß µ Ø ƒ Δ ☡ ☈ ☧ ☩ ✚ ☨ ☦ ☓ ♰ ♱ ✖  ☘  웃 𝐀𝐏𝐏 🡸 🡺 ➔
+ℹ️ ⚠️ ✅ ⌛ 🚀 🚧 🛠️ 🔧 🔍 🧪 👈 ⚡ ❌ 💡 🔒 📊 📈 🧩 📦 🥇 ✨️ 🔚
+
+# Markdown Cheatsheet
+
+[Markdown Cheatsheet](https://github.com/adam-p/markdown-here/wiki/Markdown-Cheatsheet "Wiki @ GitHub")
+
+# README HyperLink
+
+README ([MD](__PATH__/README.md)|[HTML](__PATH__/README.html)) 
+
+# Bookmark
+
+- Target
+<a name="foo"></a>
+
+- Reference
+[Foo](#foo)
+
+-->
+ 
+    </main>
+
+    <script src="https://sempernow.github.io/refpages/sa/js/base.js"></script>
+    <script>
+        ;(function(o, undefined){
+            'use strict'
+            window.addEventListener('load', () => {
+                ;(() => {})//()
+                ;(() => {})//()
+                ;(() => { // FOO LAB
+                    const log = o.log('foo')
+                        ,main = o.css('MAIN')
+                    log('foo')
+                    o.toDOM(main, '<h1>TEST</h1>')
+                })//()
+            })
+        })( (typeof window !== 'undefined') 
+            && (window[__APP__] = window[__APP__] || {})
+                || (typeof global !== 'undefined') 
+                    && (global[__APP__] = global[__APP__] || {})
+        );
+    </script>
+</body>
+</html>

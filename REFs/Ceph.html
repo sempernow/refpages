@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <title>Ceph</title>
+    <link rel="icon" href="https://sempernow.github.io/refpages/sa/favicon.png">
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/normalize.css">
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/main.css">
+    <!--
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/dev.css">
+    -->
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/hljs.github.min.css">
+    <style>
+
+    </style>
+    <script src="https://sempernow.github.io/refpages/sa/js/hl.min.js"></script>
+    <script>hljs.highlightAll()</script>
+</head>
+<body>
+    <main>
+        <h1>Ceph Distributed Storage Cluster | <a href="https://docs.ceph.com/en/reef/rados/" title="docs.ceph.com">Docs</a> | <a href="https://ceph.com/en/discover/technology/">ceph.com</a></h1>
+
+<p>A <strong>Ceph Storage Cluster</strong> provides performant read/write access to redundant (HA)
+<strong>File System</strong> (CephFS), <strong>Object Storage</strong> (RGW) and <strong>Block Devices</strong> (RDB),
+as well as unified <strong>API</strong>-based management (<a href="https://docs.ceph.com/en/reef/rados/api/">LIBRADOS</a>) of all three.</p>
+
+<p><img src="ceph-rados-stack.png" alt="The RADOS-based Ceph stack"></p>
+
+<blockquote>
+<p>NetApp ONTAP generally provides higher performance for traditional
+enterprise, file, and mixed-workload environments,
+while Ceph (Reef) often delivers superior, more cost-effective performance
+for massive-scale object and block storage
+(e.g., in OpenStack or Kubernetes environments).</p>
+</blockquote>
+
+<h2><strong>Ceph</strong>/<strong>Reef</strong>/<strong>RADOS</strong></h2>
+
+<p>The Ceph Storage Cluster is the foundation for all Ceph deployments.<br>
+<strong>Based upon RADOS</strong>, <strong>Ceph Storage Clusters consist of several types of daemons</strong>:</p>
+
+<ul>
+<li>Ceph OSD Daemon (OSD): stores data as objects on a storage node</li>
+<li>Ceph Monitor (MON): maintains a master copy of the cluster map.</li>
+<li>Ceph Manager: manager daemon</li>
+</ul>
+
+<p>A Ceph Storage Cluster might contain thousands of storage nodes.<br>
+A minimal system has at least one Ceph Monitor and two Ceph OSD Daemons for data replication.</p>
+
+<h2>Ceph OSD (v18.x)</h2>
+
+<p>A <strong>Ceph OSD</strong> (<strong>O</strong>bject <strong>S</strong>torage <strong>D</strong>aemon) is the core software daemon
+in a <em>Ceph distributed storage cluster</em> that stores data, handles replication, recovery, and rebalancing.
+Typically, one OSD runs on each physical storage device (HDD or SSD),
+managing data reads and writes for that disk.
+OSDs are the &quot;heart&quot; of Ceph,
+ensuring high availability by storing and managing data objects locally.
+At least three OSDs are typically required for effective redundancy and high availability.</p>
+
+<p>OSDs are crucial for Ceph's ability to provide <strong>object</strong>, <strong>block</strong>,
+and <strong>file storage</strong> in a <em>single unified system</em>,
+with the <strong>CRUSH algorithm</strong> determining the data's location within the cluster.</p>
+
+<p><a href="https://docs.ceph.com/en/reef/rados/configuration/bluestore-config-ref/"><strong>BlueStore</strong></a>
+is the default and high-performance <strong>storage backend</strong> for Ceph OSDs.
+Introduced in Ceph Luminous (v12), it <em>replaces the older</em> <strong>FileStore</strong> backend
+by allowing Ceph to manage storage devices directly,
+rather than relying on an intermediary local file system like XFS or ext4.</p>
+
+<ul>
+<li><strong>BlueStore</strong> <em>File System</em> is not a conventional file system like ZFS, XFS, or ext4.
+It <em>works directly with raw block devices</em> (raw disks <em>or</em> logical volumes);
+<strong>writes directly to the disk</strong>, <em>bypassing the overhead of a standard OS filesystem</em> and avoiding the &quot;double-write&quot; penalty that older systems (like <strong>FileStore</strong>) suffered.</li>
+<li><strong>RockDB</strong>: A lightweight key-value database used by BlueStore to manage <strong>metadata</strong>.</li>
+<li><strong>BlueFS</strong>: A specialized, minimalist &quot;file system&quot;
+built specifically to allow RocksDB to <strong>run on raw storage devices</strong>.</li>
+</ul>
+
+<h2>Ceph Reef Cluster</h2>
+
+<p>In a <strong>Ceph Reef cluster</strong> , the <strong>Ceph OSD</strong> remains the critical workhorse
+responsible for storing data, handling replication, and ensuring data integrity.
+While its fundamental purpose hasn't changed,
+the Reef release introduces specific enhancements and requirements for OSDs within a modern cluster:</p>
+
+<p><strong>Key Role</strong></p>
+
+<ul>
+<li><strong>Primary Data Handler</strong>:<br>
+OSDs store RADOS <em>objects</em> on physical drives
+and are <em>the only daemons that clients communicate with directly for data I/O</em>.</li>
+<li><strong>Self-Healing &amp; Peering</strong>:<br>
+In Reef, OSDs continue to &quot;peer&quot; with each other
+to ensure <strong>PG</strong> (<strong>P</strong>lacement <strong>G</strong>roup) consistency
+and automatically rebalance or recover data if a drive fails.</li>
+</ul>
+
+<p><strong>New &amp; Enhanced Features</strong></p>
+
+<ul>
+<li><strong>Read Balancer</strong>: A major addition in Reef is the Read Balancer,
+which allows you to balance primary PGs per pool to optimize read performance across OSDs.</li>
+<li><strong>RocksDB Optimizations</strong>: The underlying <strong>BlueStore</strong> backend in Reef uses RocksDB v7.9.2,
+offering improved performance and reduced iteration overhead for OSD operations.</li>
+<li><strong>RocksDB Compression</strong>: LZ4 compression is now enabled by default for RocksDB in Reef,
+which helps OSDs save space on metadata and improves speed on &quot;fast devices&quot; like NVMe.</li>
+<li><strong>OSD Management</strong>: New <code>ceph</code> CLI commands like<br>
+&quot;<code>ceph osd rm-pg-upmap-primary-all</code>&quot;<br>
+provide more granular control over PG mapping.</li>
+</ul>
+
+<p><strong>Hardware &amp; Setup Recommendations</strong></p>
+
+<ul>
+<li><strong>Memory Targets</strong>: For OSDs running on high-performance NVMe drives,
+it is often recommended to set <code>osd_memory_target</code> to <strong>at least 8GB–16GB</strong>
+to <em>handle the high IOPS Reef can provide</em>.</li>
+<li><strong>CPU Allocation</strong>: Reef is optimized for multi-core systems;
+for NVMe OSDs, providing up to <strong>2–4 CPU threads per OSD</strong> can prevent bottlenecks.</li>
+<li><strong>Orchestration</strong>: Reef strongly favors cephadm for managing OSD lifecycles,
+using &quot;service specifications&quot; to automatically transform available disks into OSDs.</li>
+</ul>
+
+<p><strong>Architecture</strong>: <strong>One Daemon per Physical Disk</strong></p>
+
+<p>The standard &quot;Ceph Way&quot; is a <strong>1:1:1 ratio</strong>:<br>
+<strong>One physical disk</strong> = <strong>one LVM Volume Group</strong> = <strong>one OSD Daemon</strong>.</p>
+
+<ul>
+<li><strong>Concurrency</strong>: A single OSD daemon has a finite number of worker threads.
+If you put 10 SSDs into a single LVM volume and run one OSD on top, that OSD becomes a massive bottleneck.</li>
+<li><strong>The BlueStore Factor</strong>: Since Ceph Reef uses BlueStore, it wants to manage the block device directly.
+Putting an extra layer of - LVM abstraction between Ceph and the disk is fine for management (and required by ceph-volume), but you should not use LVM to &quot;merge&quot; disks.</li>
+<li><strong>CPU Scaling</strong>: Ceph is CPU-hungry.<br>
+Running multiple OSDs allows the Linux scheduler to distribute the load across all available CPU cores more effectively.</li>
+</ul>
+
+<p><strong>The Exception</strong>: <strong>High-Capacity NVMe</strong></p>
+
+<p>The only time you deviate from the &quot;one disk, one OSD&quot; rule is with extremely high-performance NVMe drives (e.g., 8TB+ NVMe). Because a single NVMe drive is so fast, a single OSD daemon often cannot keep up with the drive's potential.
+In this specific case, you would actually split one physical NVMe into 2 or 4 OSDs using LVM to maximize throughput.
+This is the opposite of merging disks; it's subdividing a fast one.</p>
+
+<p><strong>Recommendation for Reef</strong></p>
+
+<p>If you are using <a href="https://docs.ceph.com/en/reef/cephadm/"><strong><code>cephadm</code></strong></a>
+(the preferred orchestrator for Reef),
+you should <strong><em>simply provide the raw devices</em></strong>.
+The <code>cephadm</code> CLI <em>automatically creates the LVM</em> tags and provision one OSD per device:</p>
+
+<pre><code class="language-bash"># This will find all available disks and create one OSD per disk
+ceph orch apply osd --all-available-devices
+</code></pre>
+
+<hr>
+
+<h2>Ceph on Proxmox</h2>
+
+<h3><a href="https://proxmox.com/en/downloads/proxmox-virtual-environment/documentation/proxmox-ve-ceph-benchmark-2023-12">Ceph Benchmark</a></h3>
+
+<h3>Fast SSDs and network speeds in a Proxmox VE Ceph Reef cluster</h3>
+
+<p>Current fast SSD disks provide great performance,
+and fast network cards are becoming more affordable.
+Hence, this is a good point to reevaluate how quickly different network setups for Ceph
+can be saturated depending on how many OSDs are present in each node.</p>
+
+<h3>TL;DR</h3>
+
+<p>The Ceph client becomes the bottleneck only if network bandwidth exceeds 100 Gbit/s.</p>
+
+<h3>Summary</h3>
+
+<p>&hellip; the following three key findings
+regarding <dfn title="Hyperconverged Infrastructure">HCI</dfn> Ceph setups with fast disks and high network bandwidth:</p>
+
+<ul>
+<li>A <strong>10 Gbit/s</strong> network can be easily overwhelmed by Ceph.
+Even when only using one very fast disk the network becomes a bottleneck quickly.</li>
+<li>A network with a bandwidth of <strong>25 Gbit/s</strong> can also become a bottleneck.
+Nevertheless, some improvements can be gained through configuration changes.
+Routing via FRR is preferred for a full-mesh cluster over Rapid Spanning Tree Protocol (RSTP).
+If no fallback is needed, a simple routed setup may also be a (less resilient) option.</li>
+<li>A <strong>100 Gbit/s</strong> network is where the Ceph client (OSD) becomes the bottleneck (versus the hardware; observed <strong>write speeds of up to 6000 MiB/s</strong> and <strong>read speeds of up to 7000 MiB/s</strong> for a <strong><em>single client</em></strong>. Using multiple <strong>clients in parallel</strong> achieved <strong>writes of 9800 MiB/s</strong> and <strong>reads of 19500 MiB/s</strong>.</li>
+</ul>
+
+<h3>&nbsp;</h3>
+
+<!-- 
+… ⋮ ︙ • ● – — ™ ® © ± ° ¹ ² ³ ¼ ½ ¾ ÷ × ₽ € ¥ £ ¢ ¤ ♻ ⚐ ⚑ ✪ ❤  \ufe0f
+☢ ☣ ☠ ¦ ¶ § † ‡ ß µ Ø ƒ Δ ☡ ☈ ☧ ☩ ✚ ☨ ☦ ☓ ♰ ♱ ✖  ☘  웃 𝐀𝐏𝐏 🡸 🡺 ➔
+ℹ️ ⚠️ ✅ ⌛ 🚀 🚧 🛠️ 🔧 🔍 🧪 👈 ⚡ ❌ 💡 🔒 📊 📈 🧩 📦 🥇 ✨️ 🔚
+
+# Markdown Cheatsheet
+
+[Markdown Cheatsheet](https://github.com/adam-p/markdown-here/wiki/Markdown-Cheatsheet "Wiki @ GitHub")
+
+
+# Link @ (HTML | MD)
+
+([HTML](___.md "___"))   
+
+
+# Bookmark
+
+- Reference
+[Foo](#foo)
+
+- Target
+<a name="foo"></a>
+
+-->
+ 
+    </main>
+
+    <script src="https://sempernow.github.io/refpages/sa/js/base.js"></script>
+    <script>
+        ;(function(o, undefined){
+            'use strict'
+            window.addEventListener('load', () => {
+                ;(() => {})//()
+                ;(() => {})//()
+                ;(() => { // FOO LAB
+                    const log = o.log('foo')
+                        ,main = o.css('MAIN')
+                    log('foo')
+                    o.toDOM(main, '<h1>TEST</h1>')
+                })//()
+            })
+        })( (typeof window !== 'undefined') 
+            && (window[__APP__] = window[__APP__] || {})
+                || (typeof global !== 'undefined') 
+                    && (global[__APP__] = global[__APP__] || {})
+        );
+    </script>
+</body>
+</html>

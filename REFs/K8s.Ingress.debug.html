@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <title>K8s.Ingress.debug</title>
+    <link rel="icon" href="https://sempernow.github.io/refpages/sa/favicon.png">
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/normalize.css">
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/main.css">
+    <!--
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/dev.css">
+    -->
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/hljs.github.min.css">
+    <style>
+
+    </style>
+    <script src="https://sempernow.github.io/refpages/sa/js/hl.min.js"></script>
+    <script>hljs.highlightAll()</script>
+</head>
+<body>
+    <main>
+        <h1>Debug Ingress failures</h1>
+
+<p>Here is the targeted debugging checklist for Kubernetes Ingress failure modes, structured by the exact HTTP status codes you will encounter.</p>
+
+<h2>HTTP 503 Service Unavailable</h2>
+
+<p>A 503 means the Ingress controller is active, but it <strong>cannot find any healthy pods</strong> to route the traffic to. [1, 2]</p>
+
+<ul>
+<li>Check <strong>Endpoint Routing</strong>: Run <code>kubectl get endpoints &lt;service-name&gt;</code> to verify that your Service has IP addresses assigned to it.</li>
+<li>Inspect <strong>Health Checks</strong>: Run <code>kubectl describe pod &lt;pod-name&gt;</code> to check if Readiness Probes are failing. Unready pods are pulled from the endpoint list.</li>
+<li>Verify <strong>Selector-Labels Match</strong>: Ensure the <code>spec.selector</code> labels in your <code>Service</code> YAML exactly match the <code>.metadata.labels</code> defined in your <code>Deployment</code>'s <strong>pod template</strong>.</li>
+<li>Check <strong>Namespace Alignment</strong>: Confirm your Ingress resource and your Service resource are deployed in the exact same namespace. [3, 4, 5, 6, 7]</li>
+</ul>
+
+<h2>HTTP 502 Bad Gateway</h2>
+
+<p>A 502 means the Ingress controller <strong>successfully reached a pod, but the network connection was refused or dropped instantly</strong>. [8]</p>
+
+<ul>
+<li>Audit <strong>Port Configurations</strong>: Verify that the <code>service.port.number</code> in your Ingress matches the <code>containerPort</code> in your Pod template. A mismatch causes immediate connection refusal. [9, 10, 11]</li>
+<li>Review <strong>Controller Logs</strong>: Run <code>kubectl logs -n &lt;ingress-namespace&gt; &lt;ingress-controller-pod&gt;</code> to see the exact upstream connection error. [12]</li>
+<li>Test <strong>Internal Connectivity</strong>: Launch a temporary curl pod inside the cluster to test if you can reach the backend Service IP directly bypass-passing the Ingress. [13]</li>
+<li>Check <strong>Scheme Mismatch</strong>: If your backend application expects HTTPS but the Ingress controller is trying to talk to it via HTTP (or vice versa), the handshake will fail.</li>
+</ul>
+
+<h2>HTTP 504 Gateway Timeout</h2>
+
+<p>A 504 means the Ingress controller successfully routed the request to the pod, but the <strong>pod took too long to respond</strong> and exceeded the proxy's timeout limit. [14]</p>
+
+<ul>
+<li>Increase <strong>Ingress Timeouts</strong>: Add the appropriate annotation to your Ingress resource to bump the timeout limits
+(e.g., <code>nginx.ingress.kubernetes.io/proxy-read-timeout: &quot;600&quot;</code> for NGINX).</li>
+<li>Check <strong>Pod Resource Starvation</strong>: Run <code>kubectl top pods</code> to see if your backend container is hitting its CPU limits or swapping memory, stalling execution.</li>
+<li>Inspect <strong>DB / Third-Party Locks</strong>: Review application logs to determine if the backend pod is hanging on a slow database query or an external API dependency. [15, 16, 17, 18, 19]</li>
+</ul>
+
+<h2>HTTP 404 Not Found</h2>
+
+<p>A 404 means the Ingress controller is working, but it <strong>does not recognize the Host or Path</strong> specified in your request. [20]</p>
+
+<ul>
+<li>Validate <strong>Ingress Class</strong>: Run <code>kubectl get ingress</code> and verify that the CLASS column matches your cluster's controller (e.g., nginx). If blank, add the <code>spec.ingressClassName</code> field.</li>
+<li>Verify <strong>Host Header</strong>: Ensure your curl request or browser matches the <code>spec.rules[].host</code> defined in your Ingress YAML exactly.</li>
+<li>Check <strong>Path Formatting</strong>: Verify the <code>spec.rules[].http.paths[].pathType</code>. If using <code>Exact</code>, ensure trailing slashes match perfectly; if using <code>Prefix</code>, verify your application can handle the sub-paths. [21, 22, 23, 24, 25]</li>
+</ul>
+
+<p>[1] <a href="https://itnext.io/kubernetes-503-errors-with-aws-alb-possible-causes-and-solutions-decb71988514">https://itnext.io</a>
+[2] <a href="https://github.com/kubernetes/ingress-nginx/issues/250">https://github.com</a>
+[3] <a href="https://www.plural.sh/blog/best-practices-for-kubernetes-troubleshooting-with-ai/">https://www.plural.sh</a>
+[4] <a href="https://learnkube.com/troubleshooting-deployments">https://learnkube.com</a>
+[5] <a href="https://www.armosec.io/blog/debugging-in-kubernetes/">https://www.armosec.io</a>
+[6] <a href="https://medium.com/@ismailkovvuru/fixing-502-errors-in-kubernetes-apps-on-aws-eks-a-devops-engineers-guide-361b90f65fb8">https://medium.com</a>
+[7] <a href="https://www.netdata.cloud/academy/debugging-nginx-errors-inside-kubernetes/">https://www.netdata.cloud</a>
+[8] <a href="https://resolve.ai/glossary/fixing-kubernetes-502-bad-gateway-error">https://resolve.ai</a>
+[9] <a href="https://learnkube.com/troubleshooting-deployments">https://learnkube.com</a>
+[10] <a href="https://dev.to/vikcodes/having-trouble-with-your-kubernetes-deployments-start-with-the-basics-4m02">https://dev.to</a>
+[11] <a href="https://help.salesforce.com/s/articleView?id=001115656&amp;language=en_US&amp;type=1">https://help.salesforce.com</a>
+[12] <a href="https://supportfly.io/how-to-fix-kubernetes-502-bad-gateway-load-error/">https://supportfly.io</a>
+[13] <a href="https://www.alibabacloud.com/help/en/ack/ack-managed-and-ack-dedicated/user-guide/alb-ingress-faq">https://www.alibabacloud.com</a>
+[14] <a href="https://support.atlassian.com/jira/kb/webhooks-or-web-requests-fail-with-http-status-code-400-401-or-403-in-jira/">https://support.atlassian.com</a>
+[15] <a href="https://medium.com/@akashjoffical08/investigating-a-possible-regression-backendconfig-timeoutsec-not-working-with-gce-ingress-in-gke-d26f84ec0811">https://medium.com</a>
+[16] <a href="https://medium.com/@devopsdiariesinfo/top-5-kubernetes-errors-and-how-to-fix-them-like-a-pro-20e64cbfc17d">https://medium.com</a>
+[17] <a href="https://resolve.ai/glossary/how-to-debug-kubernetes-probe-issues">https://resolve.ai</a>
+[18] <a href="https://www.manageengine.com/products/applications_manager/tech-topics/kubernetes-pod-monitoring.html">https://www.manageengine.com</a>
+[19] <a href="https://www.ccbp.in/blog/articles/kubernetes-interview-questions">https://www.ccbp.in</a>
+[20] <a href="https://medium.com/@theodorahcheng/kubernetes-ingress-101-troubleshooting-ingress-5f2be086cca3">https://medium.com</a>
+[21] <a href="https://palark.com/blog/k8sgpt-ai-troubleshooting-kubernetes/">https://palark.com</a>
+[22] <a href="https://vadosware.io/post/serving-http-applications-on-kubernetes/">https://vadosware.io</a>
+[23] <a href="https://ibrahims.medium.com/kubernetes-errors-with-solution-ab3f5643c2dd">https://ibrahims.medium.com</a>
+[24] <a href="https://jimmysong.io/blog/why-gateway-api-is-the-future-of-ingress-and-mesh/">https://jimmysong.io</a>
+[25] <a href="https://www.tencentcloud.com/document/product/457/43504">https://www.tencentcloud.com</a></p>
+
+<hr>
+
+<!-- 
+
+… ⋮ ︙ • ● – — ™ ® © ± ° ¹ ² ³ ¼ ½ ¾ ÷ × ₽ € ¥ £ ¢ ¤ ♻ ⚐ ⚑ ✪ ❤  \ufe0f
+☢ ☣ ☠ ¦ ¶ § † ‡ ß µ Ø ƒ Δ ☡ ☈ ☧ ☩ ✚ ☨ ☦ ☓ ♰ ♱ ✖  ☘  웃 𝐀𝐏𝐏 🡸 🡺 ➔
+ℹ️ ⚠️ ✅ ⌛ 🚀 🚧 🛠️ 🔧 🔍 🧪 👈 ⚡ ❌ 💡 🔒 📊 📈 🧩 📦 🥇 ✨️ 🔚
+
+# Markdown Cheatsheet
+
+[Markdown Cheatsheet](https://github.com/adam-p/markdown-here/wiki/Markdown-Cheatsheet "Wiki @ GitHub")
+
+# README HyperLink
+
+README ([MD](__PATH__/README.md)|[HTML](__PATH__/README.html)) 
+
+# Bookmark
+
+- Target
+<a name="foo"></a>
+
+- Reference
+[Foo](#foo)
+
+-->
+ 
+    </main>
+
+    <script src="https://sempernow.github.io/refpages/sa/js/base.js"></script>
+    <script>
+        ;(function(o, undefined){
+            'use strict'
+            window.addEventListener('load', () => {
+                ;(() => {})//()
+                ;(() => {})//()
+                ;(() => { // FOO LAB
+                    const log = o.log('foo')
+                        ,main = o.css('MAIN')
+                    log('foo')
+                    o.toDOM(main, '<h1>TEST</h1>')
+                })//()
+            })
+        })( (typeof window !== 'undefined') 
+            && (window[__APP__] = window[__APP__] || {})
+                || (typeof global !== 'undefined') 
+                    && (global[__APP__] = global[__APP__] || {})
+        );
+    </script>
+</body>
+</html>

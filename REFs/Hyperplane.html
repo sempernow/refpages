@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <title>Hyperplane</title>
+    <link rel="icon" href="https://sempernow.github.io/refpages/sa/favicon.png">
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/normalize.css">
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/main.css">
+    <!--
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/dev.css">
+    -->
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/hljs.github.min.css">
+    <style>
+
+    </style>
+    <script src="https://sempernow.github.io/refpages/sa/js/hl.min.js"></script>
+    <script>hljs.highlightAll()</script>
+</head>
+<body>
+    <main>
+        <h1>Open Source Equivalents to AWS Hyperplane</h1>
+
+<p>There are open-source equivalents, but because AWS Hyperplane is a multi-tenant Network Function Virtualization (NFV) fabric, you have to look at the open-source world in two ways:</p>
+
+<ol>
+<li>The Under-the-Hood Technology: The specific open-source software libraries that process packets at hyper-scale.</li>
+<li>The Complete Platforms: Open-source cloud frameworks that package these libraries into a functional &quot;Hyperplane-like&quot; service.</li>
+</ol>
+
+<hr>
+
+<h2>1. The Core Engines (Data Plane Linux Tech)</h2>
+
+<p>To match the speed of Hyperplane, open-source developers bypass the traditional Linux operating system kernel (which is too slow for trillions of packets). They use these bare-metal acceleration technologies:</p>
+
+<ul>
+<li><strong>DPDK</strong> (<strong>D</strong>ata <strong>P</strong>lane <strong>D</strong>evelopment <strong>K</strong>it): Originally created by Intel, DPDK moves packet processing entirely out of the operating system kernel and into &quot;user space&quot;. It allows a standard Linux server to process packets directly from the network card at raw line rate, just like Hyperplane does.</li>
+<li><strong>eBPF</strong> (<strong>E</strong>xtended <strong>B</strong>erkeley <strong>P</strong>acket <strong>F</strong>ilter) &amp; <strong>XDP</strong> (e<strong>X</strong>press <strong>D</strong>ata <strong>P</strong>ath): A modern Linux kernel technology that allows developers to run safe, sandboxed code directly inside the network driver. It intercepts, translates, or drops packets before the operating system even realizes they arrived, achieving massive throughput with almost zero CPU overhead.</li>
+<li><strong>OVS</strong> (Open vSwitch): An open-source, multi-layer virtual switch. When paired with DPDK, OVS behaves exactly like Hyperplane’s internal routing tables—handling millions of isolated, virtual networks and processing complex Source/Destination NAT mapping across distinct tenant environments. [1]</li>
+</ul>
+
+<hr>
+
+<h2>2. Ready-to-Use Platforms (The Cloud Frameworks)</h2>
+
+<p>If you want a pre-built platform that mimics AWS networking services (NLBs, NAT Gateways, PrivateLink) using open-source tech, these are the primary equivalents: [2]</p>
+
+<h2>Cilium (The Microservices Standard)</h2>
+
+<ul>
+<li>What it mimics: Hyperplane’s distributed state tracking and container routing.</li>
+<li>How it works: Cilium is an open-source networking tool powered entirely by eBPF. It provides hyper-scale Layer 4 load balancing, multi-tenant network isolation, and connection state tracking without the need for traditional proxies. It is widely considered the open-source gold standard for high-performance cloud-native networking.</li>
+</ul>
+
+<h2>FD.io / VPP (The Telco-Grade Alternative)</h2>
+
+<ul>
+<li>What it mimics: Hyperplane's raw, multi-terabit packet forwarding.</li>
+<li>How it works: Hosted by the Linux Foundation, <strong>FD.io</strong> (<strong>F</strong>ast <strong>D</strong>ata <strong>I</strong>nput/<strong>O</strong>utput) uses Cisco's Vector Packet Processing (VPP) technology running on top of DPDK. It processes packets in structured vectors rather than one by one, allowing a single commodity x86 server to route hundreds of gigabits of data seamlessly.</li>
+</ul>
+
+<h2>Ubicloud (The Turnkey AWS Competitor) [3]</h2>
+
+<ul>
+<li>What it mimics: The entire AWS networking control plane.</li>
+<li>How it works: <a href="https://www.ubicloud.com/">Ubicloud</a> is a completely open-source alternative to AWS designed to run on top of raw, bare-metal servers. Its managed load balancers and private networking features act exactly like a self-hosted, simplified version of AWS ALB, NLB, and Hyperplane. [3, 4, 5, 6]</li>
+</ul>
+
+<h2>OpenStack / Octavia (The Enterprise Private Cloud)</h2>
+
+<ul>
+<li>What it mimics: The AWS software-defined datacenter architecture.</li>
+<li>How it works: OpenStack is the classic open-source cloud operating system. Within it, the Octavia component acts as the load-balancing service. Octavia automatically provisions, scales, and heals load-balancing instances horizontally across your private infrastructure, mirroring the automated scaling behaviors of AWS. [7]</li>
+</ul>
+
+<hr>
+
+<h2>High-Level Architectural Matchup</h2>
+
+<table>
+<thead>
+<tr>
+<th>AWS Concept [1]</th>
+<th>Open Source Component</th>
+<th>Complete OSS Package</th>
+</tr>
+</thead>
+
+<tbody>
+<tr>
+<td>Hyperplane Data Plane</td>
+<td>Linux XDP / eBPF / Intel DPDK</td>
+<td>Cilium or FD.io</td>
+</tr>
+
+<tr>
+<td>Network Load Balancer (NLB)</td>
+<td>IPVS (IP Virtual Server) / Maglev</td>
+<td>Katran (by Meta) or Cilium L4LB</td>
+</tr>
+
+<tr>
+<td>VPC / Overlay Routing</td>
+<td>GENEVE / VXLAN encapsulation</td>
+<td>Open vSwitch (OVS)</td>
+</tr>
+</tbody>
+</table>
+
+<p>Are you evaluating these open-source tools to build your own private cloud infrastructure, or are you looking to optimize Kubernetes networking performance?</p>
+
+<ul>
+<li>[1] <a href="https://thenewstack.io/opensource-virtual-network-functions-part3/">https://thenewstack.io</a></li>
+<li>[2] <a href="https://openmetal.io/resources/blog/aws-alternatives/">https://openmetal.io</a></li>
+<li>[3] <a href="https://thedataexchange.media/umur-cubukcu-ubicloud/">https://thedataexchange.media</a></li>
+<li>[4] <a href="https://www.youtube.com/watch?v=fRbnTywzvmA&amp;t=3">https://www.youtube.com</a></li>
+<li>[5] <a href="https://www.ubicloud.com">https://www.ubicloud.com</a></li>
+<li>[6] <a href="https://www.youtube.com/watch?v=idrFI_OWmHg">https://www.youtube.com</a></li>
+<li>[7] <a href="https://softwarerecs.stackexchange.com/questions/51996/is-there-an-opensource-alternative-for-aws">https://softwarerecs.stackexchange.com</a></li>
+</ul>
+
+<hr>
+
+<!-- 
+
+… ⋮ ︙ • ● – — ™ ® © ± ° ¹ ² ³ ¼ ½ ¾ ÷ × ₽ € ¥ £ ¢ ¤ ♻ ⚐ ⚑ ✪ ❤  \ufe0f
+☢ ☣ ☠ ¦ ¶ § † ‡ ß µ Ø ƒ Δ ☡ ☈ ☧ ☩ ✚ ☨ ☦ ☓ ♰ ♱ ✖  ☘  웃 𝐀𝐏𝐏 🡸 🡺 ➔
+ℹ️ ⚠️ ✅ ⌛ 🚀 🚧 🛠️ 🔧 🔍 🧪 👈 ⚡ ❌ 💡 🔒 📊 📈 🧩 📦 🥇 ✨️ 🔚
+
+# Markdown Cheatsheet
+
+[Markdown Cheatsheet](https://github.com/adam-p/markdown-here/wiki/Markdown-Cheatsheet "Wiki @ GitHub")
+
+# README HyperLink
+
+README ([MD](__PATH__/README.md)|[HTML](__PATH__/README.html)) 
+
+# Bookmark
+
+- Target
+<a name="foo"></a>
+
+- Reference
+[Foo](#foo)
+
+-->
+ 
+    </main>
+
+    <script src="https://sempernow.github.io/refpages/sa/js/base.js"></script>
+    <script>
+        ;(function(o, undefined){
+            'use strict'
+            window.addEventListener('load', () => {
+                ;(() => {})//()
+                ;(() => {})//()
+                ;(() => { // FOO LAB
+                    const log = o.log('foo')
+                        ,main = o.css('MAIN')
+                    log('foo')
+                    o.toDOM(main, '<h1>TEST</h1>')
+                })//()
+            })
+        })( (typeof window !== 'undefined') 
+            && (window[__APP__] = window[__APP__] || {})
+                || (typeof global !== 'undefined') 
+                    && (global[__APP__] = global[__APP__] || {})
+        );
+    </script>
+</body>
+</html>

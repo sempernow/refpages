@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <title>Apps.Argo.Workflows.vs.Events</title>
+    <link rel="icon" href="https://sempernow.github.io/refpages/sa/favicon.png">
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/normalize.css">
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/main.css">
+    <!--
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/dev.css">
+    -->
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/hljs.github.min.css">
+    <style>
+
+    </style>
+    <script src="https://sempernow.github.io/refpages/sa/js/hl.min.js"></script>
+    <script>hljs.highlightAll()</script>
+</head>
+<body>
+    <main>
+        <h1>Argo : Workflows vs. Events</h1>
+
+<ul>
+<li>Docs:     
+
+<ul>
+<li>Workflows: <a href="https://argo-workflows.readthedocs.io/en/latest/">https://argo-workflows.readthedocs.io/en/latest/</a></li>
+<li>Events : <a href="https://argo-workflows.readthedocs.io/en/latest/events/">https://argo-workflows.readthedocs.io/en/latest/events/</a></li>
+</ul></li>
+<li>Workflows Sensors/Triggers: <a href="https://argoproj.github.io/argo-events/sensors/triggers/argo-workflow/">https://argoproj.github.io/argo-events/sensors/triggers/argo-workflow/</a></li>
+<li>Events <a href="https://github.com/argoproj/argo-events is">https://github.com/argoproj/argo-events is</a> an app.</li>
+<li>YouTube <a href="https://www.youtube.com/watch?v=Xpo5218Ark8&amp;list=PLj6h78yzYM2N9MWCsU_4upn64NDtHGv6i&amp;index=19">https://www.youtube.com/watch?v=Xpo5218Ark8&amp;list=PLj6h78yzYM2N9MWCsU_4upn64NDtHGv6i&amp;index=19</a></li>
+</ul>
+
+<p>Workflows and Events are two distinct Argo projects.</p>
+
+<p>Relationship between them:</p>
+
+<ul>
+<li><strong>Standalone Nature</strong>: You can install and run Argo Workflows completely fine without Argo Events. </li>
+<li><strong>Integration</strong>: They are designed to work together. Argo Events acts as the trigger mechanism (listening to webhooks, S3, or cron schedules) that can create and kick off Argo Workflows when specific conditions or events happen. </li>
+<li><strong>Built-in Alternative</strong>: Argo Workflows has its own basic internal webhook/event binding capability via the <code>/api/v1/events/</code> endpoint in the Argo Server, but this is distinct from the full-featured, multi-source framework provided by Argo Events. </li>
+</ul>
+
+<p>Workflow's <strong><code>POST /api/v1/events/{namespace}/{discriminator}</code></strong> endpoint exists to act as a lightweight, <strong>built-in webhook receiver</strong> directly inside the standalone Argo Server.  It allows you to bypass the need to install the separate Argo Events framework if your only requirement is triggering a workflow via a simple HTTP POST request (like a GitHub webhook).</p>
+
+<h2><a href="https://github.com/argoproj/argo-events">Argo Events</a></h2>
+
+<p>Events is an app; its own project.</p>
+
+<h3><a href="https://argoproj.github.io/workflows/">Argo Workflows</a> without Argo Events</h3>
+
+<p>Argo Workflows is incredibly powerful and widely used entirely on its own without Argo Events.
+In fact, the majority of companies using Argo Workflows start—and often stay—standalone.</p>
+
+<p>The distinction lies in how your engineering team likes to orchestrate software.
+If your platform is driven by direct commands, code repositories, or continuous integration, standalone Workflows is all you need.</p>
+
+<p>You only need Argo Events if you are building an automated, reactive, asynchronous architecture.</p>
+
+<h3>When Standalone Argo Workflows is Perfect</h3>
+
+<blockquote>
+<p>Standalone Argo Workflows functions as a highly scalable orchestration engine. It doesn't need to listen for events because other systems tell it exactly what to do via API calls or schedules.</p>
+</blockquote>
+
+<ul>
+<li><strong>CI/CD Pipelines</strong>: Many organizations use Argo Workflows as a faster, Kubernetes-native alternative to Jenkins or GitLab CI. Code changes trigger a pipeline directly via Argo CD, GitHub Actions, or a simple argo submit CLI command inside a pipeline runner.</li>
+<li><strong>Scheduled Cron Jobs</strong> / <strong>Data Batching</strong>: Argo Workflows has a built-in CronWorkflow resource. If you need to process financial data every night at midnight, train an AI model every Sunday, or run database cleanups, standalone workflows handle this natively without Argo Events.</li>
+<li><strong>Platform Engineering / Internal APIs</strong>: If you have an internal portal (like Backstage) or a microservice, it can make a direct HTTP POST request to the Argo Server API to kick off a complex cloud provisioning or database migration workflow.</li>
+</ul>
+
+<h3>When You Actually Need Argo Events</h3>
+
+<blockquote>
+<p>You only need to install the Argo Events extension if your workflows need to be reactive to ambient infrastructure changes rather than direct commands.</p>
+</blockquote>
+
+<ul>
+<li><strong>Data Lake Processing</strong>: A data scientist uploads a raw CSV file to an AWS S3 bucket. You need a workflow to instantly spin up, parse the file, and shut down.</li>
+<li><strong>Streaming &amp; Message Queues</strong>: A new telemetry message hits an Apache Kafka or RabbitMQ topic, and you want to spin up a heavy data-processing pipeline to analyze it.</li>
+<li><strong>Loose-Coupled Webhooks</strong>: You want an external third-party service (like Jira, PagerDuty, or Docker Hub) to trigger a workflow via a webhook, and you want to use complex rules (e.g., &quot;Only run the workflow if Event A and Event B both happen within 10 minutes&quot;).</li>
+</ul>
+
+<hr>
+
+<!-- 
+
+… ⋮ ︙ • ● – — ™ ® © ± ° ¹ ² ³ ¼ ½ ¾ ÷ × ₽ € ¥ £ ¢ ¤ ♻ ⚐ ⚑ ✪ ❤  \ufe0f
+☢ ☣ ☠ ¦ ¶ § † ‡ ß µ Ø ƒ Δ ☡ ☈ ☧ ☩ ✚ ☨ ☦ ☓ ♰ ♱ ✖  ☘  웃 𝐀𝐏𝐏 🡸 🡺 ➔
+ℹ️ ⚠️ ✅ ⌛ 🚀 🚧 🛠️ 🔧 🔍 🧪 👈 ⚡ ❌ 💡 🔒 📊 📈 🧩 📦 🥇 ✨️ 🔚
+
+# Markdown Cheatsheet
+
+[Markdown Cheatsheet](https://github.com/adam-p/markdown-here/wiki/Markdown-Cheatsheet "Wiki @ GitHub")
+
+# README HyperLink
+
+README ([MD](__PATH__/README.md)|[HTML](__PATH__/README.html)) 
+
+# Bookmark
+
+- Target
+<a name="foo"></a>
+
+- Reference
+[Foo](#foo)
+
+-->
+ 
+    </main>
+
+    <script src="https://sempernow.github.io/refpages/sa/js/base.js"></script>
+    <script>
+        ;(function(o, undefined){
+            'use strict'
+            window.addEventListener('load', () => {
+                ;(() => {})//()
+                ;(() => {})//()
+                ;(() => { // FOO LAB
+                    const log = o.log('foo')
+                        ,main = o.css('MAIN')
+                    log('foo')
+                    o.toDOM(main, '<h1>TEST</h1>')
+                })//()
+            })
+        })( (typeof window !== 'undefined') 
+            && (window[__APP__] = window[__APP__] || {})
+                || (typeof global !== 'undefined') 
+                    && (global[__APP__] = global[__APP__] || {})
+        );
+    </script>
+</body>
+</html>

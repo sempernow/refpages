@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <title>K8s.Karpenter</title>
+    <link rel="icon" href="https://sempernow.github.io/refpages/sa/favicon.png">
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/normalize.css">
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/main.css">
+    <!--
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/dev.css">
+    -->
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/hljs.github.min.css">
+    <style>
+
+    </style>
+    <script src="https://sempernow.github.io/refpages/sa/js/hl.min.js"></script>
+    <script>hljs.highlightAll()</script>
+</head>
+<body>
+    <main>
+        <h1><a href="https://karpenter.sh">Karpenter</a></h1>
+
+<blockquote>
+<p>Just-in-time Nodes for Any Kubernetes Cluster</p>
+</blockquote>
+
+<h2>K8s-Karpenter [Version Skew]((<a href="https://karpenter.sh/docs/upgrading/compatibility/">https://karpenter.sh/docs/upgrading/compatibility/</a>)</h2>
+
+<p>Containers may be stuck in Pending because the Kubernetes scheduler cannot find a node that meets their requirements, or Karpenter is failing to provision new nodes due to the version mismatch.
+When Karpenter fails or has a version skew conflict, pods are accepted by the API server but get trapped in the scheduler queue forever.</p>
+
+<h3>1. Diagnose the Exact Cause Instantly</h3>
+
+<p>To see exactly why the scheduler or Karpenter is blocking your pods,
+run this command against one of your pending CI runner pods:</p>
+
+<pre><code class="language-bash">kubectl describe pod $name -n $ns
+</code></pre>
+
+<p>Scroll to the very bottom to the Events: section. You will likely see one of two things: [2] 
+ 
+* S<strong>cenario A</strong>: 0/X nodes are available: ... X Insufficient memory/cpu, X had untolerated taint.
+    Followed by a complete lack of Karpenter actions. (This means Karpenter isn't spinning up nodes).
+* <strong>Scenario B</strong>: Karpenter attempts to scale up, but you see an error from Karpenter itself stating it failed to bind, or the node joins the cluster and is immediately deleted (&quot;drifted&quot;).</p>
+
+<h3>2. Check the Karpenter Controller Logs</h3>
+
+<p>Because Karpenter is a separate controller, its provisioning errors won't always register inside the pod's events. Look at what Karpenter is doing under the hood:</p>
+
+<pre><code class="language-bash">kubectl logs -n karpenter -l app.kubernetes.io/name=karpenter --tail=100
+</code></pre>
+
+<p>Look out for these typical error patterns:</p>
+
+<p> 
+* &quot;<code>karpenter is not compatible with kubernetes version</code>&quot; (If you upgraded your cluster to v1.34 but kept an old version of Karpenter, Karpenter will actively refuse to provision new infrastructure).
+* &quot;<code>failed to decode NodePool/EC2NodeClass</code>&quot; (API definition errors).</p>
+
+<h3>3. Quick Fixes to Try Right Now</h3>
+
+<ul>
+<li><strong>Fix 1</strong>: Check your <code>NodePool</code> Node Selectors
+If your CI pipeline definitions explicitly require a node running a v1.31 image
+(e.g., <code>kubernetes.io/version: &quot;1.31&quot;</code> or <code>ami-id: &lt;old-ami&gt;</code>),
+Karpenter will refuse to create it because your Karpenter controller on a v1.34 cluster is looking to provision v1.34 infrastructure. Open your pipeline yaml and look for <code>nodeSelector</code> or <code>affinity</code> blocks. Remove any static Kubernetes version constraints.</li>
+
+<li><p><strong>Fix 2</strong>: Clear Out Stuck <code>NodeClaims</code>
+Sometimes Karpenter creates a &quot;ghost&quot; machine that fails to fully register because the v1.34 control plane rejects its older setup components. Check if Karpenter is stuck trying to build a broken node:</p>
+
+<pre><code class="language-bash">kubectl get nodeclaims
+</code></pre></li>
+</ul>
+
+<p>If you see a <code>NodeClaim</code> stuck in a <code>Pending</code> or terminating state for several minutes,
+delete it manually (<code>kubectl delete nodeclaim &lt;name&gt;</code>) to force Karpenter to retry.</p>
+
+<hr>
+
+<h2><code>NodeClaim</code></h2>
+
+<p>A NodeClaim is a <strong>custom resource</strong> used by Karpenter to request and track cloud infrastructure.  
+Think of it as Karpenter's internal &quot;receipt&quot; or &quot;ticket&quot; for a new virtual machine (like an AWS EC2 instance).</p>
+
+<h3>How it works:</h3>
+
+<p>   1. When your CI runner pods go into Pending because there isn't enough cluster capacity, Karpenter catches the event.
+   2. Instead of building a node immediately, Karpenter first writes a NodeClaim to the Kubernetes API.
+   3. The NodeClaim tells your cloud provider: &quot;Hey, launch me a server that has these exact specs (CPU, memory, version constraints).&quot;
+   4. Once the actual cloud server boots up and successfully registers as a Kubernetes worker node, the NodeClaim transitions to a healthy state. [1, 2] </p>
+
+<h3>Why it matters to your problem:</h3>
+
+<p>If your containers are stuck Pending, looking at the NodeClaims will tell you if Karpenter is even trying to help them. Run this command: [1] </p>
+
+<p>kubectl get nodeclaims</p>
+
+<ul>
+<li>If you see no NodeClaims: Karpenter is completely ignoring your pending pods. This usually means the pods have a nodeSelector, toleration, or affinity constraint that Karpenter's current rules (NodePool) can't satisfy. [3, 4] </li>
+<li>If you see a NodeClaim stuck in Pending or Unknown: Karpenter requested a machine from the cloud provider, but the machine is failing to boot, failing to install the kubelet, or failing to talk back to your v1.34 control plane (likely due to the v1.31 version mismatch or network components crashing). [5, 6] </li>
+</ul>
+
+<p>To see exactly what a stuck capacity request is waiting on, run:</p>
+
+<pre><code class="language-bash">kubectl describe nodeclaim $name
+</code></pre>
+
+<p>Look at the <code>Status</code> block and <code>Events</code> at the bottom. It will give you explicit clues
+(e.g., <code>NodeNotFound</code>, <code>LaunchFailed</code>, or <code>ConsistencyCheckFailed</code>).  
+When you run <code>kubectl get nodeclaims</code>,
+do you see any active claims listed, or is the list completely empty?</p>
+
+<hr>
+
+<h2>Load Test Karpenter</h2>
+
+<p>&hellip; using a GitLab CI/CD Pipeline.</p>
+
+<p>To <em>trigger Karpenter to scale out and spawn new nodes</em>, your <code>.gitlab-ci.yml</code> needs to generate a massive surge of concurrent workload that exceeds the capacity of your current Kubernetes cluster nodes.
+Here is a simple, plug-and-play .gitlab-ci.yml that uses a parallel matrix to launch 50 concurrent jobs simultaneously.</p>
+
+<p>@ <code>.gitlab-ci.yml</code></p>
+
+<pre><code class="language-yaml">stages:
+  - scale-test
+
+karpenter-trigger:
+  stage: scale-test
+  image: alpine:latest
+  # Request high resources per pod so they don't all fit on existing nodes
+  variables:
+    KUBERNETES_CPU_REQUEST: &quot;2&quot;
+    KUBERNETES_MEMORY_REQUEST: &quot;4Gi&quot;
+  # Generate 50 parallel jobs (5 groups of 10)
+  parallel:
+    matrix:
+      - GROUP: [A, B, C, D, E]
+        INDEX: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+  script:
+    - echo &quot;Triggering job ${GROUP}-${INDEX} to force Karpenter scale-up...&quot;
+    - sleep 60 # Keep the pod alive long enough for Karpenter to provision nodes
+</code></pre>
+
+<ul>
+<li><code>parallel.matrix</code>: This natively forces GitLab to create 50 di
+stinct jobs at the exact same millisecond,
+flooding your Kubernetes scheduler.</li>
+<li><code>KUBERNETES_CPU_REQUEST</code> / <code>MEMORY_REQUEST</code>: By asking for 2 CPUs and 4GB of RAM per job,
+50 jobs will require a total of 100 CPUs and 200GB of RAM. Unless your cluster is already massive,
+this resource deficit will immediately <strong>trigger Karpenter to provision new EC2 instances</strong>.</li>
+<li><code>sleep 60:</code> Holds the pods in a Running state for one minute,
+giving Karpenter enough time to bind the pending pods to the newly spun-up nodes.</li>
+</ul>
+
+<p><strong>Monitor</strong>:</p>
+
+<pre><code class="language-bash">kubectl get pods -n $glr_jobs_namespace -w
+</code></pre>
+
+<p><strong>REQUIREments</strong>:</p>
+
+<p>The GitLab Runner ignores <code>KUBERNETES_CPU_REQUEST</code> and <code>KUBERNETES_MEMORY_REQUEST</code> passed from a <code>.gitlab-ci.yml</code> file unless <strong><code>overwrite_allowed_resources</code></strong> is explicitly turned on in the runner's <code>config.toml</code>. </p>
+
+<p>@ <code>config.toml</code></p>
+
+<pre><code class="language-toml">runners:
+  config: |
+    [[runners]]
+      [runners.kubernetes]
+        # This MUST be enabled for the CI variables to work!
+        overwrite_allowed_resources = true  
+</code></pre>
+
+<hr>
+
+<!-- 
+
+… ⋮ ︙ • ● – — ™ ® © ± ° ¹ ² ³ ¼ ½ ¾ ÷ × ₽ € ¥ £ ¢ ¤ ♻ ⚐ ⚑ ✪ ❤  \ufe0f
+☢ ☣ ☠ ¦ ¶ § † ‡ ß µ Ø ƒ Δ ☡ ☈ ☧ ☩ ✚ ☨ ☦ ☓ ♰ ♱ ✖  ☘  웃 𝐀𝐏𝐏 🡸 🡺 ➔
+ℹ️ ⚠️ ✅ ⌛ 🚀 🚧 🛠️ 🔧 🔍 🧪 👈 ⚡ ❌ 💡 🔒 📊 📈 🧩 📦 🥇 ✨️ 🔚
+
+# Markdown Cheatsheet
+
+[Markdown Cheatsheet](https://github.com/adam-p/markdown-here/wiki/Markdown-Cheatsheet "Wiki @ GitHub")
+
+# README HyperLink
+
+README ([MD](__PATH__/README.md)|[HTML](__PATH__/README.html)) 
+
+# Bookmark
+
+- Target
+<a name="foo"></a>
+
+- Reference
+[Foo](#foo)
+
+-->
+ 
+    </main>
+
+    <script src="https://sempernow.github.io/refpages/sa/js/base.js"></script>
+    <script>
+        ;(function(o, undefined){
+            'use strict'
+            window.addEventListener('load', () => {
+                ;(() => {})//()
+                ;(() => {})//()
+                ;(() => { // FOO LAB
+                    const log = o.log('foo')
+                        ,main = o.css('MAIN')
+                    log('foo')
+                    o.toDOM(main, '<h1>TEST</h1>')
+                })//()
+            })
+        })( (typeof window !== 'undefined') 
+            && (window[__APP__] = window[__APP__] || {})
+                || (typeof global !== 'undefined') 
+                    && (global[__APP__] = global[__APP__] || {})
+        );
+    </script>
+</body>
+</html>

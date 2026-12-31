@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <title>SAN</title>
+    <link rel="icon" href="https://sempernow.github.io/refpages/sa/favicon.png">
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/normalize.css">
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/main.css">
+    <!--
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/dev.css">
+    -->
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/hljs.github.min.css">
+    <style>
+
+    </style>
+    <script src="https://sempernow.github.io/refpages/sa/js/hl.min.js"></script>
+    <script>hljs.highlightAll()</script>
+</head>
+<body>
+    <main>
+        <h1>SAN Tech Stack</h1>
+
+<p>The performant go-to tech stack for a SAN in a SCIF (Sensitive Compartmented Information Facility) environment is Fibre Channel (FC) infrastructure paired with Non-Volatile Memory Express over Fibre Channel (<strong>NVMe/FC</strong>) and hardware-based, FIPS 140-3 validated encryption.</p>
+
+<p>Unlike commercial data centers that lean heavily toward Ethernet-based storage,
+high-security defense and intelligence environments favor Fibre Channel
+because it physically isolates storage traffic from the local area network (LAN),
+drastically reducing the attack surface.</p>
+
+<h2>The Performant SCIF SAN Tech Stack</h2>
+
+<ul>
+<li>Storage Protocol: NVMe over Fibre Channel (NVMe/FC).
+It delivers microsecond-level latency and massive parallel processing
+while maintaining the physical isolation of a dedicated fiber network.</li>
+<li>Fabric/Switches: 64Gb/s (Gen 7) Fibre Channel switches from enterprise vendors
+like Brocade/Broadcom or Cisco MDS.
+These support hardware-based zoning and strict port-level security.</li>
+<li>Storage Arrays: All-Flash Arrays (AFA) featuring end-to-end NVMe.
+Go-to systems include <strong>NetApp AFF</strong> series, Dell PowerStore/PowerMax,
+or Pure Storage FlashArray//XL.</li>
+<li>Host Connectivity: Emulex or QLogic 32Gb/64Gb Host Bus Adapters (HBAs)
+installed directly in the air-gapped server nodes.</li>
+</ul>
+
+<h2>Critical Security &amp; Compliance Layer</h2>
+
+<p>To operate inside a SCIF, performance hardware must be wrapped in rigorous, federally mandated security controls:</p>
+
+<ul>
+<li>Data-at-Rest Encryption (DARE): Storage arrays must use FIPS 140-3 Level 2 or Level 3 certified Self-Encrypting Drives (SEDs).</li>
+<li>Key Management: Encryption keys cannot reside on the storage array. They must be managed externally via KMIP (Key Management Interoperability Protocol) using validated Hardware Security Modules (HSMs) like Thales CipherTrust.</li>
+<li>Physical &amp; Logical Air-Gapping: The SAN fabric must be completely disconnected from any outside internet or lower-classification networks. Administrative management ports are tied to a dedicated, strictly audited out-of-band (OOB) management network.</li>
+<li>Firmware &amp; Supply Chain TAA Compliance: All hardware must be compliant with the Trade Agreements Act (TAA), ensuring components originate from approved, trusted nations to mitigate supply chain tampering.</li>
+</ul>
+
+<h2>Why Not iSCSI or RoCE (Ethernet) in a SCIF?</h2>
+
+<p>While iSCSI or NVMe-over-Fabrics using RoCE v2 (RDMA over Converged Ethernet) are highly performant and cheaper, they are rarely the &quot;go-to&quot; choice for core SCIF SANs due to security trade-offs:</p>
+
+<table>
+<thead>
+<tr>
+<th>Metric</th>
+<th>Fibre Channel (FC / NVMe-FC)</th>
+<th>Ethernet (iSCSI / RoCE)</th>
+</tr>
+</thead>
+
+<tbody>
+<tr>
+<td>Network Isolation</td>
+<td>Inherent. Completely separate physical network.</td>
+<td>Shared physical switches via VLANs (higher risk of misconfiguration).</td>
+</tr>
+
+<tr>
+<td>Attack Surface</td>
+<td>Minimal. No IP addresses, routing, or internet protocols.</td>
+<td>Vulnerable to standard IP exploits, spoofing, and OS-level network attacks.</td>
+</tr>
+
+<tr>
+<td>Performance</td>
+<td>Lossless. Zero packet drop guaranteed by hardware.</td>
+<td>Requires complex data center bridging (DCB) config to avoid drops.</td>
+</tr>
+</tbody>
+</table>
+
+<hr>
+
+<h2>Q:</h2>
+
+<p>Is there a Rook/Ceph-based solution matching performance and security?</p>
+
+<h2>A:</h2>
+
+<p>Yes, but you have to completely invert the architecture.
+Instead of running Rook/Ceph on top of a SAN (which causes performance-killing storage layering),
+you build an enterprise-grade SAN using Rook/Ceph as the underlying engine. [1, 2]</p>
+
+<p>By deploying a dedicated, bare-metal Rook/Ceph storage cluster and exposing it via native NVMe over Fabrics (NVMe-oF), you can replicate the exact performance profiles and strict security requirements mandated by a SCIF environment. [2, 3]</p>
+
+<p>A Rook/Ceph-based architecture engineered to match a traditional Fibre Channel SAN looks as follows:</p>
+
+<h2>1. The Performant Stack: NVMe-oF Gateways [4]</h2>
+
+<p>In a standard configuration, clients talk to Ceph via the RADOS Block Device (RBD) kernel driver.
+For a high-performance SAN replacement, Rook utilizes the SPDK-based Ceph NVMe-oF Gateway. [1, 4, 5]</p>
+
+<ul>
+<li>The Mechanism: The cluster exposes storage namespaces over the network using NVMe over TCP or RoCE v2 (RDMA).</li>
+<li>The Performance: External initiators (like VMware ESXi hosts or bare-metal database servers) connect to Ceph using standard NVMe-oF drivers. It bypasses heavy kernel overhead, delivering near-local NVMe IOPS and sub-millisecond latencies that rival traditional 32G/64G Fibre Channel SANs. [2, 4, 5, 6]</li>
+</ul>
+
+<h2>2. Securing a Ceph SAN inside a SCIF</h2>
+
+<p>To achieve the absolute isolation and compliance of a Fibre Channel network using an Ethernet-based Rook/Ceph stack, the deployment must implement strict physical and logical controls:</p>
+
+<ul>
+<li>Physical Fabric Air-Gapping: Storage network traffic must run on a completely dedicated, physically isolated switching fabric. Even though it uses Ethernet hardware (e.g., 100GbE switches), it must never plug into the regular LAN or any cross-domain systems, maintaining the exact structural perimeter of a Fibre Channel fabric.</li>
+<li>FIPS 140-3 Cryptography: To pass SCIF accreditation, Ceph's cryptographic elements must be restricted to validated modules. Rook must be compiled and deployed using FIPS-compliant base container images (such as Red Hat Universal Base Image in FIPS mode) utilizing <a href="https://csrc.nist.gov/CSRC/media/projects/cryptographic-module-validation-program/documents/security-policies/140sp5010.pdf">FIPS 140-3 validated cryptographic canisters</a>.</li>
+<li>Data-at-Rest Encryption (DARE): Rook can automatically orchestrate Linux dm-crypt (LUKS) to encrypt the underlying physical NVMe OSDs at creation.</li>
+<li>External Enterprise Key Management: By default, Ceph monitors (MONs) can hold encryption keys, which is a compliance failure in a SCIF. Rook can be configured to offload key management to an external, network-isolated HashiCorp Vault KMS. This Vault instance can be backed by a hardware-based, FIPS 140-3 Level 3 Hardware Security Module (HSM) to secure the root keys.</li>
+<li>Data-in-Transit Encryption: Internal cluster replication traffic and client-to-cluster data communication must be secured using Ceph’s Messenger V2 protocol (msgr2) with encryption enabled (secure mode), which enforces secure on-wire cryptographic sign-off. [3, 7, 8, 9, 10, 11]</li>
+</ul>
+
+<h2>Commercial vs. Open-Source Implementation</h2>
+
+<p>For a SCIF environment, self-compiling community Rook/Ceph is highly difficult due to the rigorous paperwork required for federal risk management frameworks (like NIST SP 800-53).</p>
+
+<p>Defense agencies generally deploy a commercially supported, hardened downstream distribution such as Red Hat OpenShift Data Foundation (ODF) or IBM Storage Ceph.</p>
+
+<p>These distributions come pre-hardened, fully supply-chain audited (TAA compliant), and feature documentation mapped directly to federal security profiles. [3]</p>
+
+<p>If you are evaluating this architecture for an upcoming authorization window, tell me:</p>
+
+<ul>
+<li>Are your target client hosts running VMware ESXi, or are they Linux bare-metal nodes?</li>
+<li>Do your network constraints allow for RoCE v2 (RDMA), or are you limited to standard TCP fabrics?</li>
+<li>Will you need to provide S3-compatible object storage alongside the block SAN functionality? [11, 12]</li>
+</ul>
+
+<p>[1] <a href="https://www.youtube.com/watch?v=NKHACaSyO18&amp;t=58">https://www.youtube.com</a>
+[2] <a href="https://rook.io/docs/rook/latest-release/Storage-Configuration/Block-Storage-RBD/nvme-of/">https://rook.io</a>
+[3] <a href="https://oneuptime.com/blog/post/2026-03-31-rook-ceph-storage-government-public-sector/view">https://oneuptime.com</a>
+[4] <a href="https://oneuptime.com/blog/post/2026-03-31-rook-ceph-nvmeof-vm-storage/view">https://oneuptime.com</a>
+[5] <a href="https://www.youtube.com/watch?v=EdH5BCwHrcI&amp;t=14">https://www.youtube.com</a>
+[6] <a href="https://intelligentvisibility.com/nvme-over-fabrics-ethernet-comparison">https://intelligentvisibility.com</a>
+[7] <a href="https://www.chainguard.dev/supply-chain-security-101/fips-140-3-everything-you-need-to-know">https://www.chainguard.dev</a>
+[8] <a href="https://csrc.nist.gov/CSRC/media/projects/cryptographic-module-validation-program/documents/security-policies/140sp5010.pdf">https://csrc.nist.gov</a>
+[9] <a href="https://ceph.io/assets/pdfs/events/2024/ceph-days-nyc/DATA%20SECURITY%20AND%20STORAGE%20HARDENING%20IN%20ROOK%20AND%20CEPH%20%28CEPH%20DAYS%20NYC%202024%29.pdf">https://ceph.io</a>
+[10] <a href="https://www.netapp.com/responsibility/trust-center/compliance/fips-140/">https://www.netapp.com</a>
+[11] <a href="https://ceph.io/assets/pdfs/events/2024/ceph-days-nyc/DATA%20SECURITY%20AND%20STORAGE%20HARDENING%20IN%20ROOK%20AND%20CEPH%20%28CEPH%20DAYS%20NYC%202024%29.pdf">https://ceph.io</a>
+[12] <a href="https://www.youtube.com/watch?v=tTiTzF3Q7Kg">https://www.youtube.com</a></p>
+
+<!-- 
+
+… ⋮ ︙ • ● – — ™ ® © ± ° ¹ ² ³ ¼ ½ ¾ ÷ × ₽ € ¥ £ ¢ ¤ ♻ ⚐ ⚑ ✪ ❤  \ufe0f
+☢ ☣ ☠ ¦ ¶ § † ‡ ß µ Ø ƒ Δ ☡ ☈ ☧ ☩ ✚ ☨ ☦ ☓ ♰ ♱ ✖  ☘  웃 𝐀𝐏𝐏 🡸 🡺 ➔
+ℹ️ ⚠️ ✅ ⌛ 🚀 🚧 🛠️ 🔧 🔍 🧪 👈 ⚡ ❌ 💡 🔒 📊 📈 🧩 📦 🥇 ✨️ 🔚
+
+# Markdown Cheatsheet
+
+[Markdown Cheatsheet](https://github.com/adam-p/markdown-here/wiki/Markdown-Cheatsheet "Wiki @ GitHub")
+
+# README HyperLink
+
+README ([MD](__PATH__/README.md)|[HTML](__PATH__/README.html)) 
+
+# Bookmark
+
+- Target
+<a name="foo"></a>
+
+- Reference
+[Foo](#foo)
+
+-->
+ 
+    </main>
+
+    <script src="https://sempernow.github.io/refpages/sa/js/base.js"></script>
+    <script>
+        ;(function(o, undefined){
+            'use strict'
+            window.addEventListener('load', () => {
+                ;(() => {})//()
+                ;(() => {})//()
+                ;(() => { // FOO LAB
+                    const log = o.log('foo')
+                        ,main = o.css('MAIN')
+                    log('foo')
+                    o.toDOM(main, '<h1>TEST</h1>')
+                })//()
+            })
+        })( (typeof window !== 'undefined') 
+            && (window[__APP__] = window[__APP__] || {})
+                || (typeof global !== 'undefined') 
+                    && (global[__APP__] = global[__APP__] || {})
+        );
+    </script>
+</body>
+</html>

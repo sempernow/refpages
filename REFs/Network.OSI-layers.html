@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <title>Network.OSI-layers</title>
+    <link rel="icon" href="https://sempernow.github.io/refpages/sa/favicon.png">
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/normalize.css">
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/main.css">
+    <!--
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/dev.css">
+    -->
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/hljs.github.min.css">
+    <style>
+
+    </style>
+    <script src="https://sempernow.github.io/refpages/sa/js/hl.min.js"></script>
+    <script>hljs.highlightAll()</script>
+</head>
+<body>
+    <main>
+        <h1>OSI Layers : (En/De)capsulation &amp; Data Flow</h1>
+
+<pre><code>Application Layer (L7)   --&gt; Data
+Transport Layer (L4)     --&gt; Segment
+Network Layer (L3)       --&gt; Packet
+Data Link Layer (L2)     --&gt; Frame
+Physical Layer (L1)      --&gt; Bits
+</code></pre>
+
+<blockquote>
+<p>L2 protocols only know how to move data across a single physical link.
+They have no concept of &quot;the internet&quot; or distant networks.
+The reconfiguring of the frame at each hop
+is what allows local delivery mechanisms
+to collectively achieve global routing.</p>
+</blockquote>
+
+<p>In the OSI model (and TCP/IP), <strong><em>lower levels wrap higher levels</em></strong>.</p>
+
+<p>This process is called encapsulation. [1, 2, 3]</p>
+
+<p>When you send a message, it travels down the stack (Layer 7 to 1), with each lower layer adding its own &quot;envelope&quot; (header) to the data. [4, 9]</p>
+
+<p><strong>Layer-by-Layer Encapsulation</strong>:</p>
+
+<p>The data starts at Layer 7 (Application) and is passed down to Layer 6 (Presentation), which takes the entire layer 7 data and wraps it. Then Layer 5 wraps that, and so on.  <strong><em>All layers are subject to modification in transit</em></strong> between end entities (between first and final nodes of any multi-hop path).</p>
+
+<ul>
+<li><strong>Application Layer</strong> (<strong>L7</strong>): The raw <strong>data</strong> (e.g., HTTP request) is generated without any headers.</li>
+<li><strong>Transport Layer</strong> (<strong>L4</strong>): Data is encapsulated into a <strong>segment</strong> (TCP) <em>or</em> <strong>datagram</strong> (UDP) with a <em>transport header</em> which includes source and destination  <em>ports</em>, and perhaps <em>sequence numbers</em> (if, e.g., TCP).</li>
+<li><strong>Network Layer</strong> (<strong>L3</strong>): The segment is encapsulated into a <strong>packet</strong>, which includes an IP header (source and destination IP addresses).</li>
+<li><strong>Data Link Layer</strong> (<strong>L2</strong>): The packet is encapsulated into a <strong>frame</strong> (Ethernet, Wi-Fi, PPP, ...),
+which <em>includes MAC addresses</em> (source &amp; <em>next-hop</em> destination) and may have a trailer for error checking.</li>
+<li><strong>Physical Layer</strong> (<strong>L1</strong>): The frame is converted into <strong>bits</strong> (1s and 0s) for transmission over the physical medium.</li>
+</ul>
+
+<p><strong>Summary of Data Movement</strong>:</p>
+
+<ul>
+<li>Encapsulation (Sending): Data travels down, 7 --&gt; 1.</li>
+<li>Decapsulation (Receiving): Data travels up, 1 --&gt; 7, with each layer removing its envelope. [14]<br></li>
+</ul>
+
+<p>References:</p>
+
+<ul>
+<li>[1] <a href="https://jumpcloud.com/it-index/encapsulation-vs-decapsulation-in-networking">https://jumpcloud.com/it-index/encapsulation-vs-decapsulation-in-networking</a></li>
+<li>[2] <a href="https://blog.domotz.com/it-security/history-of-the-osi-model/">https://blog.domotz.com/it-security/history-of-the-osi-model/</a></li>
+<li>[3] <a href="https://sudarshan-s.medium.com/7-osi-vs-tcp-ip-model-the-networking-series-9405d3658f99">https://sudarshan-s.medium.com/7-osi-vs-tcp-ip-model-the-networking-series-9405d3658f99</a></li>
+<li>[4] <a href="https://www.splunk.com/en_us/blog/learn/osi-model.html">https://www.splunk.com/en_us/blog/learn/osi-model.html</a></li>
+<li>[5] <a href="https://www.youtube.com/watch?v=pLnq11EOfe4">https://www.youtube.com/watch?v=pLnq11EOfe4</a></li>
+<li>[6] <a href="https://ddos-guard.net/blog/osi-model">https://ddos-guard.net/blog/osi-model</a></li>
+<li>[7] <a href="https://www.linkedin.com/posts/abhijit-mishra-05ba97157_the-open-systems-interconnection-osi-model-activity-7088109858624860160-Ns1w">https://www.linkedin.com/posts/abhijit-mishra-05ba97157_the-open-systems-interconnection-osi-model-activity-7088109858624860160-Ns1w</a></li>
+<li>[8] <a href="https://www.cliffsnotes.com/study-notes/20885867">https://www.cliffsnotes.com/study-notes/20885867</a></li>
+<li>[9] <a href="https://www.instagram.com/p/DUn2qWNDBv3/">https://www.instagram.com/p/DUn2qWNDBv3/</a></li>
+<li>[10] <a href="https://www.sciencedirect.com/topics/computer-science/encapsulation-type">https://www.sciencedirect.com/topics/computer-science/encapsulation-type</a></li>
+<li>[11] <a href="https://quizlet.com/study-guides/encapsulation-and-decapsulation-in-the-osi-model-d1968b15-8bbb-4fdd-a864-d33164a79808">https://quizlet.com/study-guides/encapsulation-and-decapsulation-in-the-osi-model-d1968b15-8bbb-4fdd-a864-d33164a79808</a></li>
+<li>[12] <a href="https://www.rcrwireless.com/20180402/fundamentals/the-seven-layers-of-the-open-systems-interconnection-model">https://www.rcrwireless.com/20180402/fundamentals/the-seven-layers-of-the-open-systems-interconnection-model</a></li>
+<li>[13] <a href="https://www.reddit.com/r/networking/comments/7ymbik/osi_model_question/">https://www.reddit.com/r/networking/comments/7ymbik/osi_model_question/</a></li>
+<li>[14] <a href="https://community.cisco.com/t5/switching/osi-layers-working-in-both-directions/td-p/1123959">https://community.cisco.com/t5/switching/osi-layers-working-in-both-directions/td-p/1123959</a></li>
+</ul>
+
+<p>OCI layering is (1970s) design of ARPANET by Vint Cerf and Bob Kahn of ARPA</p>
+
+<hr>
+
+<h1>Request/Response : Reversal of L2, L3 and L4 headers</h1>
+
+<p>Regarding source/destination headers of request/response,
+for any network response to successfully navigate back to the client,
+the L2 (MAC), L3 (IP) and L4 (UDP/TCP)
+<strong><em>headers must precisely reverse their source and destination fields</em></strong>.
+This reversal allows network hardware and operating systems
+to match the response to the original request.</p>
+
+<h2>The Standard Reversal (Asymmetric)</h2>
+
+<p>In standard network communication, the client uses a random ephemeral port as its source.</p>
+
+<table>
+<thead>
+<tr>
+<th>Packet Direction</th>
+<th>Layer</th>
+<th>Source Field</th>
+<th>Destination Field</th>
+</tr>
+</thead>
+
+<tbody>
+<tr>
+<td>Request (Client → Server)</td>
+<td>L3 (IP) L4 (Port)</td>
+<td>Client IP Ephemeral Port (e.g., 54321)</td>
+<td>Server IP Listening Port (e.g., 80)</td>
+</tr>
+
+<tr>
+<td>Response (Server → Client)</td>
+<td>L3 (IP) L4 (Port)</td>
+<td>Server IP Listening Port (e.g., 80)</td>
+<td>Client IP Ephemeral Port (e.g., 54321)</td>
+</tr>
+</tbody>
+</table>
+
+<h2>The Windows NTP Exception (Symmetric)</h2>
+
+<p>In the Windows w32time behavior discussed previously, the values are still strictly reversed, but because both ports start as 123, the port fields look identical in both directions.</p>
+
+<table>
+<thead>
+<tr>
+<th>Packet Direction</th>
+<th>Layer</th>
+<th>Source Field</th>
+<th>Destination Field</th>
+</tr>
+</thead>
+
+<tbody>
+<tr>
+<td>Request (Windows → Linux)</td>
+<td>L3 (IP) L4 (Port)</td>
+<td>Windows IP Port 123</td>
+<td>Linux IP Port 123</td>
+</tr>
+
+<tr>
+<td>Response (Linux → Windows)</td>
+<td>L3 (IP) L4 (Port)</td>
+<td>Linux IP Port 123</td>
+<td>Windows IP Port 123</td>
+</tr>
+</tbody>
+</table>
+
+<h2>Why This Reversal Is Critical</h2>
+
+<ul>
+<li>Stateful Firewalls / NAT: Firewalls track outgoing requests by recording the Source IP : Source Port 4-tuple. When the response arrives, the firewall checks if the incoming Destination IP : Destination Port matches its table of outbound requests. If they are not reversed, the firewall drops the packet.</li>
+<li>OS Routing: When the client OS receives the response, it uses the reversed destination port to find the exact application socket that generated the original request.</li>
+</ul>
+
+<hr>
+
+<p>The <strong>O</strong>pen <strong>S</strong>ystems <strong>I</strong>nterconnection (<strong>OSI</strong>)
+model is a <em>conceptual framework</em> created by the
+International Organization for Standardization (ISO).</p>
+
+<p>ISO is an abbreviation of the Greek word &quot;ίσος&quot; (<strong>iso</strong>s), meaning &quot;<strong><em>equal</em></strong>&quot;.</p>
+
+<p>ISO was formed by a UN commitee, UNSCC, as the post-war inheritor of
+the International Federation of the National Standardizing Associations (ISA),
+which began in 1926.</p>
+
+<!-- 
+
+… ⋮ ︙ • ● – — ™ ® © ± ° ¹ ² ³ ¼ ½ ¾ ÷ × ₽ € ¥ £ ¢ ¤ ♻ ⚐ ⚑ ✪ ❤  \ufe0f
+☢ ☣ ☠ ¦ ¶ § † ‡ ß µ Ø ƒ Δ ☡ ☈ ☧ ☩ ✚ ☨ ☦ ☓ ♰ ♱ ✖  ☘  웃 𝐀𝐏𝐏 🡸 🡺 ➔
+ℹ️ ⚠️ ✅ ⌛ 🚀 🚧 🛠️ 🔧 🔍 🧪 👈 ⚡ ❌ 💡 🔒 📊 📈 🧩 📦 🥇 ✨️ 🔚
+
+# Markdown Cheatsheet
+
+[Markdown Cheatsheet](https://github.com/adam-p/markdown-here/wiki/Markdown-Cheatsheet "Wiki @ GitHub")
+
+# README HyperLink
+
+README ([MD](__PATH__/README.md)|[HTML](__PATH__/README.html)) 
+
+# Bookmark
+
+- Target
+<a name="foo"></a>
+
+- Reference
+[Foo](#foo)
+
+-->
+ 
+    </main>
+
+    <script src="https://sempernow.github.io/refpages/sa/js/base.js"></script>
+    <script>
+        ;(function(o, undefined){
+            'use strict'
+            window.addEventListener('load', () => {
+                ;(() => {})//()
+                ;(() => {})//()
+                ;(() => { // FOO LAB
+                    const log = o.log('foo')
+                        ,main = o.css('MAIN')
+                    log('foo')
+                    o.toDOM(main, '<h1>TEST</h1>')
+                })//()
+            })
+        })( (typeof window !== 'undefined') 
+            && (window[__APP__] = window[__APP__] || {})
+                || (typeof global !== 'undefined') 
+                    && (global[__APP__] = global[__APP__] || {})
+        );
+    </script>
+</body>
+</html>

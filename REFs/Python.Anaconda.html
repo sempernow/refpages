@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <title>Python.Anaconda</title>
+    <link rel="icon" href="https://sempernow.github.io/refpages/sa/favicon.png">
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/normalize.css">
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/main.css">
+    <!--
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/dev.css">
+    -->
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/hljs.github.min.css">
+    <style>
+
+    </style>
+    <script src="https://sempernow.github.io/refpages/sa/js/hl.min.js"></script>
+    <script>hljs.highlightAll()</script>
+</head>
+<body>
+    <main>
+        <h1><a href="https://www.anaconda.com/docs/main">Anaconda.com</a> | <a href="https://www.anaconda.com/docs/main">Docs</a></h1>
+
+<p>A widely-adopted vendor in the Python ecosystem, especially for
+<strong>Data Science</strong>, <strong>Scientific Computing</strong>, and <strong>M</strong>achine <strong>L</strong>earning (<strong>ML</strong>).</p>
+
+<hr>
+
+<h2>Anaconda Distribution</h2>
+
+<ul>
+<li>Python3.X</li>
+<li>CLI + GUI (<a href="https://www.anaconda.com/products/navigator">Navigator</a>)</li>
+<li><a href="https://jupyterlab.readthedocs.io/en/latest/">JupyterLab</a> and <a href="https://jupyter-notebook.readthedocs.io/en/latest/">Jupyter Notebook</a></li>
+<li><a href="https://www.anaconda.com/docs/getting-started/guides/ides/spyder">Spyder</a> : Crappy IDE used by R coders.</li>
+<li><a href="https://docs.conda.io/en/latest/" title="docs.conda.io">Conda</a> package and environment manager</li>
+<li><a href="https://anaconda.org" title="Anaconda.org">Package repository</a> with dependency management</li>
+
+<li><p>Works on Windows, macOS, and Linux</p>
+
+<pre><code class="language-bash">choco search anaconda
+choco install anaconda3
+
+</code></pre></li>
+</ul>
+
+<p>Dumps to <code>C:\tools\Anaconda3</code>, but we want to work at <code>%UserProfile%</code>.</p>
+
+<p><strong>Fix</strong>:</p>
+
+<p>Create <code>%UserProfile%\.condarc</code></p>
+
+<pre><code class="language-yaml">envs_dirs:
+  - C:\Users\&lt;you&gt;\.conda\envs
+  - C:\tools\Anaconda3\envs      # fallback read access to shared envs
+
+pkgs_dirs:
+  - C:\Users\&lt;you&gt;\.conda\pkgs
+
+auto_activate_base: false         # optional: cleaner shell startup
+</code></pre>
+
+<p><strong>Optional</strong>:</p>
+
+<p>Modifiy <code>$PROFILE</code> (PowerShell) or <code>registry</code> (cmd)
+to <strong>activate conda on shell startup</strong>.</p>
+
+<pre><code class="language-powershell">PS&gt; C:\tools\Anaconda3\Scripts\conda.exe init powershell   
+</code></pre>
+
+<h3>Navigator (GUI) : <strong>Environments</strong> (tab)</h3>
+
+<ul>
+<li>Channels (button) : A channel is a repository
+
+<ul>
+<li>Free:
+
+<ul>
+<li><code>anaconda.org</code></li>
+<li><code>conda-forge</code></li>
+</ul></li>
+<li>Paywall: <code>anaconda.cloud</code></li>
+</ul></li>
+<li>Environments
+
+<ul>
+<li>Search</li>
+<li>Select/Launch a terminal configured to the selected environment.</li>
+<li>Create</li>
+<li>Clone</li>
+<li>Import</li>
+<li>Backup</li>
+<li>Remove</li>
+<li>Packages are listed per environment
+
+<ul>
+<li>Install</li>
+<li>Uninstall</li>
+<li>Update/Change version</li>
+</ul></li>
+</ul></li>
+<li>Learning</li>
+<li>Community</li>
+</ul>
+
+<h2>Miniconda (90% smaller)</h2>
+
+<ul>
+<li>Python3.X</li>
+
+<li><p><a href="https://docs.conda.io/en/latest/" title="docs.conda.io">Conda</a> package and environment manager</p>
+
+<pre><code class="language-bash">choco search anaconda
+choco install miniconda3
+
+</code></pre></li>
+</ul>
+
+<hr>
+
+<h2>Containerized | <a href="https://hub.docker.com/r/continuumio/anaconda3"><code>continuumio/anaconda3</code></a></h2>
+
+<p><strong>Anaconda in Jupyter</strong>:</p>
+
+<pre><code class="language-bash"># Run JupyterLab server; bind mount to PWD
+docker run -v $(pwd):/mnt -p 8888:8888 continuumio/anaconda3 /bin/bash -c &quot;
+    jupyter notebook --ip='*' --port=8888 --no-browser --allow-root
+&quot;
+
+# ... similarly, adding configuration
+docker run -v $(pwd):/opt/notebooks -p 8888:8888 continuumio/anaconda3 /bin/bash -c &quot;
+    conda install jupyter -y --quiet &amp;&amp; \
+    mkdir -p /opt/notebooks &amp;&amp; \
+    jupyter notebook \
+    --notebook-dir=/opt/notebooks --ip='*' --port=8888 \
+    --no-browser --allow-root
+&quot;
+</code></pre>
+
+<ul>
+<li>Conda manages dependencies (install etal),
+so don't use <code>--rm</code> flag,
+so that (dev) container (state) survives server shutdown.</li>
+</ul>
+
+<p>Output of run command has URL including AuthN token :<br>
+<a href="http://localhost:8888/tree?token=abc123..">http://localhost:8888/tree?token=abc123..</a>.</p>
+
+<ol>
+<li>Menu select: <strong>View</strong> &gt; <strong>JupyterLab</strong><br>
+(Browse to <code>/lab</code>)</li>
+
+<li><p>Button select: <strong>Launcher</strong> &gt; <strong>Other</strong> &gt; <strong>Terminal</strong></p>
+
+<pre><code class="language-bash"># bash
+(base) root@5d7a981fb001:/# conda --version
+conda 24.11.3
+(base) root@5d7a981fb001:/# python --version
+Python 3.12.7
+(base) root@5efa6d6dc284:/# ls -hl /mnt
+...
+drwxr-xr-x 1 1000 1000 4.0K Jan  4 16:38 agentic-systems
+...
+(base) root@5efa6d6dc284:/# 
+</code></pre>
+
+<ul>
+<li><p>Ok to bind mount container path that does not exist until <code>mkdir</code></p>
+
+<pre><code class="language-bash">(base) root@cbc789e75217:/# ls -hl /opt/notebooks/
+...
+drwxr-xr-x 1 1000 1000 4.0K Jan  4 16:38 agentic-systems
+...
+</code></pre></li>
+</ul></li>
+</ol>
+
+<hr>
+
+<h2>Tutorials</h2>
+
+<ul>
+<li><a href="https://learning.anaconda.com/courses/get-started-with-anaconda">Get Started with Anaconda</a></li>
+
+<li><p><a href="https://learning.anaconda.com/courses/jupyter-notebook-basics">Jupyter Notebook Basics</a></p>
+
+<pre><code class="language-bash">conda --version     # 24.9.2
+conda list          # Installed packages
+conda env list      # All environments : Never work in (base) !
+
+# Create a working environment
+conda create --name prj-01              # /opt/conda/envs/prj-01
+conda create --name prj-02 python=3.9   # Declare its Python version
+
+# Activate an environment
+conda activate prj-01   # python --version : 3.11.2
+conda deactivate        # Always deactivate before switching project envs
+conda activate prj-02   # python --version : 3.9.25 
+
+# Install packages
+conda install jupyterlab dask pandas hvplot
+conda install -c conda-forge condastats # Use a declared conda repository
+
+# Run JupyterLab
+jupyter-lab 
+</code></pre></li>
+</ul>
+
+<h2>Spyder IDE</h2>
+
+<p><strong>S</strong>cientific <strong>PY</strong>thon <strong>D</strong>evelopment <strong>E</strong>nvi<strong>R</strong>onment (Spyder) is an open-source IDE for Python, designed specifically for scientists, engineers, and data analysts. It is included by default in the Anaconda distribution of Python and is a popular choice for scientific computing and data analysis.</p>
+
+<hr>
+
+<h2>Where does Anaconda fit in Python's Ecosystem?</h2>
+
+<h3>1. Core Purpose &amp; Positioning</h3>
+
+<p>Anaconda is <strong>not just a Python distribution</strong> — it’s a <strong>platform and ecosystem</strong> designed to solve key challenges in data science and production Python environments:</p>
+
+<ul>
+<li><strong>Package &amp; Environment Management</strong>: Simplifies installation of data science libraries (many of which have complex C/Fortran dependencies).</li>
+<li><strong>Cross-platform Reproducibility</strong>: Ensures consistent environments across Windows, macOS, and Linux.</li>
+<li><strong>Enterprise/Production Readiness</strong>: Offers tools for scaling, collaboration, and deployment.</li>
+</ul>
+
+<h3>2. Key Components &amp; How They Fit</h3>
+
+<ul>
+<li><p><strong>Anaconda Distribution / Miniconda</strong></p>
+
+<ul>
+<li><strong>Anaconda Distribution</strong>: A batteries-included bundle of Python + 250+ pre-installed data science packages (NumPy, Pandas, SciPy, Jupyter, etc.).</li>
+<li><strong>Miniconda</strong>: Minimal installer for Conda (just Python + Conda). Users add only what they need.</li>
+<li><strong>Fits in</strong>: Alternative to <code>python.org</code> Python + <code>pip</code> for users who need a managed scientific stack.</li>
+</ul></li>
+
+<li><p><strong>Conda Package Manager</strong></p>
+
+<ul>
+<li><strong>Dependency Resolution</strong>: Handles non-Python dependencies (e.g., CUDA, MKL, libpng).</li>
+<li><strong>Cross-language</strong>: Can install Python, R, and system libraries.</li>
+<li><strong>Virtual Environments</strong>: Native environment management (<code>conda create -n myenv</code>).</li>
+<li><strong>Fits in</strong>: Coexists/competes with <code>pip</code> + <code>venv</code>/<code>virtualenv</code>. Often preferred in scientific computing due to better handling of binary dependencies.</li>
+</ul></li>
+
+<li><p><strong>Anaconda.org (formerly Binstar)</strong></p>
+
+<ul>
+<li>Public/private package repository for Conda packages.</li>
+<li>Hosts community packages (<code>conda-forge</code>) and commercial packages.</li>
+<li><strong>Fits in</strong>: Like PyPI, but for Conda packages (can also host pip-installable packages).</li>
+</ul></li>
+
+<li><p><strong>Conda-Forge</strong></p>
+
+<ul>
+<li>Community-led Conda channel with thousands of up-to-date packages.</li>
+<li><strong>Fits in</strong>: The &quot;community standard&quot; for Conda packages, similar to PyPI's role for pip.</li>
+</ul></li>
+</ul>
+
+<h3>3. Target Users</h3>
+
+<ul>
+<li><strong>Data Scientists / Researchers</strong>: Who need a stable, reproducible environment with minimal setup friction.</li>
+<li><strong>Educators / Students</strong>: Easy all-in-one installer for teaching data science.</li>
+<li><strong>Enterprise Teams</strong>: Using <strong>Anaconda Enterprise</strong> or <strong>Anaconda Navigator</strong> for managed deployments.</li>
+<li><strong>Library Developers</strong>: Who need to build packages with complex dependencies across platforms.</li>
+</ul>
+
+<h3>4. Compared to Standard Python Tools</h3>
+
+<table>
+<thead>
+<tr>
+<th><strong>Aspect</strong></th>
+<th><strong>Standard Python (pip/venv)</strong></th>
+<th><strong>Anaconda (Conda)</strong></th>
+</tr>
+</thead>
+
+<tbody>
+<tr>
+<td><strong>Scope</strong></td>
+<td>Python-only packages</td>
+<td>Python + system libs + other languages</td>
+</tr>
+
+<tr>
+<td><strong>Env Management</strong></td>
+<td><code>venv</code>, <code>virtualenv</code></td>
+<td><code>conda env</code></td>
+</tr>
+
+<tr>
+<td><strong>Package Repo</strong></td>
+<td>PyPI</td>
+<td>Anaconda.org, Conda-Forge</td>
+</tr>
+
+<tr>
+<td><strong>Binary Deps</strong></td>
+<td>Relies on wheels, can be brittle</td>
+<td>Built-in management of non-Python deps</td>
+</tr>
+
+<tr>
+<td><strong>Default Use Case</strong></td>
+<td>General Python development</td>
+<td>Data science / scientific computing</td>
+</tr>
+</tbody>
+</table>
+
+<h3>5. Common Workflow Integration</h3>
+
+<p>Many data science projects use a hybrid approach:</p>
+
+<ul>
+<li>Use <code>conda</code> to install &quot;heavy&quot; libraries with native dependencies (NumPy, TensorFlow, PyTorch, GDAL, etc.).</li>
+<li>Use <code>pip</code> inside Conda environments for pure-Python packages not available in Conda channels.</li>
+</ul>
+
+<p>Example:</p>
+
+<pre><code class="language-bash">conda create -n myproject python=3.9 numpy pandas
+conda activate myproject
+pip install some-pure-python-pkg
+</code></pre>
+
+<h3>6. Criticisms &amp; Tensions in Ecosystem</h3>
+
+<ul>
+<li><strong>Package duplication</strong>: Some packages exist in both PyPI and Conda, causing confusion.</li>
+<li><strong>Channel mixing</strong>: Mixing <code>conda-forge</code> with <code>defaults</code> can break environments.</li>
+<li><strong>Not Python-specific</strong>: Some Python purists prefer <code>pip</code>/<code>venv</code> for simplicity.</li>
+<li><strong>Commercial vs Open Source</strong>: Anaconda Inc. shifted some packages to paid licensing in 2020 (led to growth of <code>conda-forge</code> as alternative).</li>
+</ul>
+
+<h3><strong>7. Evolution &amp; Current State</strong></h3>
+
+<ul>
+<li>Originally created by Continuum Analytics (now Anaconda Inc.) to solve scientific Python packaging.</li>
+<li><strong>Conda</strong> is open source (BSD license), but <strong>Anaconda Distribution</strong> includes some commercial components.</li>
+<li><strong>Mamba</strong>: A faster drop-in reimplementation of Conda’s solver, gaining popularity.</li>
+<li><strong>PyPI/pip improvements</strong> (like better binary wheels via <code>manylinux</code>) have reduced but not eliminated the need for Conda in data science.</li>
+</ul>
+
+<h3>Summary</h3>
+
+<p><strong>Anaconda fits as a curated, scientifically-focused layer on top of Python</strong>, addressing:</p>
+
+<ol>
+<li><strong>Complex dependency hell</strong> in data science stacks.</li>
+<li><strong>Cross-platform reproducibility</strong>.</li>
+<li><strong>Enterprise-scale data science workflows</strong>.</li>
+</ol>
+
+<p>It’s <strong>essential for many data scientists</strong> but <strong>optional for general Python developers</strong>.
+The ecosystem continues to evolve with healthy <em>coexistence</em> between Conda and <code>pip</code>/<code>venv</code> workflows.</p>
+
+<hr>
+
+<!-- 
+
+… ⋮ ︙ • ● – — ™ ® © ± ° ¹ ² ³ ¼ ½ ¾ ÷ × ₽ € ¥ £ ¢ ¤ ♻ ⚐ ⚑ ✪ ❤  \ufe0f
+☢ ☣ ☠ ¦ ¶ § † ‡ ß µ Ø ƒ Δ ☡ ☈ ☧ ☩ ✚ ☨ ☦ ☓ ♰ ♱ ✖  ☘  웃 𝐀𝐏𝐏 🡸 🡺 ➔
+ℹ️ ⚠️ ✅ ⌛ 🚀 🚧 🛠️ 🔧 🔍 🧪 👈 ⚡ ❌ 💡 🔒 📊 📈 🧩 📦 🥇 ✨️ 🔚
+
+# Markdown Cheatsheet
+
+[Markdown Cheatsheet](https://github.com/adam-p/markdown-here/wiki/Markdown-Cheatsheet "Wiki @ GitHub")
+
+# README HyperLink
+
+README ([MD](__PATH__/README.md)|[HTML](__PATH__/README.html)) 
+
+# Bookmark
+
+- Target
+<a name="foo"></a>
+
+- Reference
+[Foo](#foo)
+
+-->
+ 
+    </main>
+
+    <script src="https://sempernow.github.io/refpages/sa/js/base.js"></script>
+    <script>
+        ;(function(o, undefined){
+            'use strict'
+            window.addEventListener('load', () => {
+                ;(() => {})//()
+                ;(() => {})//()
+                ;(() => { // FOO LAB
+                    const log = o.log('foo')
+                        ,main = o.css('MAIN')
+                    log('foo')
+                    o.toDOM(main, '<h1>TEST</h1>')
+                })//()
+            })
+        })( (typeof window !== 'undefined') 
+            && (window[__APP__] = window[__APP__] || {})
+                || (typeof global !== 'undefined') 
+                    && (global[__APP__] = global[__APP__] || {})
+        );
+    </script>
+</body>
+</html>

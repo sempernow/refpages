@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <title>Cisco.Desktop.Phone.Reconfig</title>
+    <link rel="icon" href="https://sempernow.github.io/refpages/sa/favicon.png">
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/normalize.css">
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/main.css">
+    <!--
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/dev.css">
+    -->
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/hljs.github.min.css">
+    <style>
+
+    </style>
+    <script src="https://sempernow.github.io/refpages/sa/js/hl.min.js"></script>
+    <script>hljs.highlightAll()</script>
+</head>
+<body>
+    <main>
+        <h1>Cisco Desktop Phone | <strong>C</strong>isco <strong>U</strong>nified <strong>C</strong>ommunications <strong>M</strong>anager (<strong>CUCM</strong>)</h1>
+
+<p><strong>Reconfigure</strong>; wipe out the old tenant settings
+and assign correct voicemail access <strong><em>directly from the backend</em></strong>.</p>
+
+<h2>Step 1: Wipe the Prior Tenant Settings</h2>
+
+<p>You do not need to physically touch the phones to reset them.</p>
+
+<ul>
+<li>Remote Factory Reset: Go to <strong>CUCM Administration &gt; Device &gt; Phone</strong>.
+Find the target phones, click <strong>Reset</strong>, and select Reset (or _<em>Restart</em> to pull new configurations).</li>
+<li>Clear <strong>Owner User ID</strong>: In the phone's configuration page, find the <strong>Owner User ID</strong> field.
+Clear the old user or change it to the new tenant's ID.</li>
+</ul>
+
+<h2>Step 2: Fix Voicemail Routing (Cisco Unity Connection)</h2>
+
+<p>The reason they cannot access voicemail is because the extension or line button is still linked to the old user's mailbox.</p>
+
+<ul>
+<li>Reassign the Directory Number (<strong>DN</strong>): Go to <strong>Call Routing &gt; Directory Number</strong> in <strong>CUCM</strong>.
+Ensure the line is associated with the new user's <strong>End User</strong> profile.</li>
+<li>Update the <strong>Voice Mail Profile</strong>: Ensure the correct <strong>Voice Mail Profile</strong>
+is assigned to the DN so pressing the messages button routes to the right system.</li>
+<li>Create New Mailboxes: In <strong>Cisco Unity Connection</strong>,
+delete the old tenant mailboxes and create new ones matching the current tenants' extensions.</li>
+</ul>
+
+<h2>Step 3: Link Users to Devices</h2>
+
+<ul>
+<li>Go to <strong>User Management</strong> &gt; <strong>End User</strong> in <strong>CUCM</strong>.</li>
+<li>Find the new tenant's profile.</li>
+<li>Under <strong>Device Associations</strong>, check the box for their physical desktop phone.</li>
+<li>Set the <strong>Primary Extension</strong> to their phone line.</li>
+</ul>
+
+<hr>
+
+<!-- 
+
+… ⋮ ︙ • ● – — ™ ® © ± ° ¹ ² ³ ¼ ½ ¾ ÷ × ₽ € ¥ £ ¢ ¤ ♻ ⚐ ⚑ ✪ ❤  \ufe0f
+☢ ☣ ☠ ¦ ¶ § † ‡ ß µ Ø ƒ Δ ☡ ☈ ☧ ☩ ✚ ☨ ☦ ☓ ♰ ♱ ✖  ☘  웃 𝐀𝐏𝐏 🡸 🡺 ➔
+ℹ️ ⚠️ ✅ ⌛ 🚀 🚧 🛠️ 🔧 🔍 🧪 👈 ⚡ ❌ 💡 🔒 📊 📈 🧩 📦 🥇 ✨️ 🔚
+
+# Markdown Cheatsheet
+
+[Markdown Cheatsheet](https://github.com/adam-p/markdown-here/wiki/Markdown-Cheatsheet "Wiki @ GitHub")
+
+# README HyperLink
+
+README ([MD](__PATH__/README.md)|[HTML](__PATH__/README.html)) 
+
+# Bookmark
+
+- Target
+<a name="foo"></a>
+
+- Reference
+[Foo](#foo)
+
+-->
+ 
+    </main>
+
+    <script src="https://sempernow.github.io/refpages/sa/js/base.js"></script>
+    <script>
+        ;(function(o, undefined){
+            'use strict'
+            window.addEventListener('load', () => {
+                ;(() => {})//()
+                ;(() => {})//()
+                ;(() => { // FOO LAB
+                    const log = o.log('foo')
+                        ,main = o.css('MAIN')
+                    log('foo')
+                    o.toDOM(main, '<h1>TEST</h1>')
+                })//()
+            })
+        })( (typeof window !== 'undefined') 
+            && (window[__APP__] = window[__APP__] || {})
+                || (typeof global !== 'undefined') 
+                    && (global[__APP__] = global[__APP__] || {})
+        );
+    </script>
+</body>
+</html>

@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <title>Network.comms.sattelite</title>
+    <link rel="icon" href="https://sempernow.github.io/refpages/sa/favicon.png">
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/normalize.css">
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/main.css">
+    <!--
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/dev.css">
+    -->
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/hljs.github.min.css">
+    <style>
+
+    </style>
+    <script src="https://sempernow.github.io/refpages/sa/js/hl.min.js"></script>
+    <script>hljs.highlightAll()</script>
+</head>
+<body>
+    <main>
+        <h1>Satellite Communication Systems</h1>
+
+<h2><a href="https://www.iridium.com/">Iridium</a> Communication Systems</h2>
+
+<p>A constellation of LEO (<strong>l</strong>ow-<strong>E</strong>arth <strong>O</strong>rbit) satellites.</p>
+
+<h3><a href="https://www.iridium.com/services">Services</a></h3>
+
+<ul>
+<li><strong>PNT</strong> (<strong>P</strong>osition, <strong>N</strong>avigation and <strong>T</strong>iming)<br></li>
+<li><strong>Safety and Security</strong><br></li>
+<li><strong><a href="https://www.iridium.com/services/data-messaging">IoT, Data &amp; Messaging</a></strong><br>
+
+<ul>
+<li><strong>Iridium <a href="https://www.iridium.com/services/iridium-short-burst-data-sbd">Short Burst Data</a></strong>® (<strong>SBD</strong>) is a low-power, two-way<br>
+satellite messaging and data service
+designed for IoT, tracking, and remote-asset monitoring.</li>
+</ul></li>
+<li><strong>NTN Direct</strong><br>
+A <a href="https://www.3gpp.org/about-us">3GPP</a> standards-based
+narrowband Internet of Things (NB-IoT) and Direct-to-Device (D2D)
+satellite connectivity service providing exetended cellular-style coverage
+for compatible devices and mobile network operators (MNOs).
+
+<ul>
+<li>Designed for NB-IoT and D2D devices, enabling massive scale and low cost.</li>
+<li>Designed to mesh seamlessly with terrestrial networks, enabling roaming, fallback and global reach.</li>
+<li>Partners:
+
+<ul>
+<li>Mlink: MS150-IR IoT-NTN (chipset)</li>
+<li>Nordic Semiconductor: nRF9151 System-in-Package (SiP)</li>
+<li>Altair: ALT1350 (chipset)</li>
+</ul></li>
+</ul></li>
+<li><strong>Voice</strong></li>
+</ul>
+
+<h3><a href="https://www.iridium.com/products">Products</a></h3>
+
+<ul>
+<li><a href="https://www.iridium.com/products/iridium-go">Iridium Go</a><br>
+Voice (2s latency) and Text</li>
+</ul>
+
+<hr>
+
+<h2>Garmin inReach</h2>
+
+<p>Subscription global 2-way messaging (SOS) system via Iridium sattelites.</p>
+
+<hr>
+
+<h2>Open Source / DIY</h2>
+
+<p>You can build a DIY open-source satellite communicator using an Iridium Short Burst Data (SBD) modem, open-source microcontroller libraries, and a custom server backend—though you still have to pay for commercial satellite airtime and will not get Garmin's 24/7 emergency SOS dispatch.</p>
+
+<p>Because satellites in orbit are privately owned infrastructure (unlike the free, unlicensed radio frequencies used by LoRa), there is no 100% free, fully open-source equivalent from end to end. However, the hardware integration, firmware, and messaging software can be completely open source.</p>
+
+<h3>How the Open-Source DIY Stack Works</h3>
+
+<p>To replicate the two-way global messaging and GPS tracking of a Garmin inReach,
+makers and engineers typically combine four layers:</p>
+
+<ul>
+<li><p><strong>Satellite Modem</strong> (Proprietary Hardware): You need an off-the-shelf transceiver capable of talking to commercial satellites. The most popular maker-friendly module is the <strong>RockBLOCK 9603</strong>, which wraps an <a href="https://www.iridium.com/products/iridium-9603-module">Iridium 9603 SBD transceiver</a> with an integrated patch antenna and simple serial pins. (Note: Swarm Technologies previously offered a popular open-source SparkFun M138 kit, though SpaceX retired Swarm's standalone SpaceBEE network in favor of Starlink Direct-to-Cell). <a href="https://www.iridium.com/products/rockblock-9603">1</a>, <a href="https://learn.sparkfun.com/tutorials/satellite-transceiver-breakout---swarm-m138---hookup-guide/all">2</a></p></li>
+
+<li><p><strong>Device Firmware</strong> (Open Source): You connect the modem to an ESP32, Arduino, or Raspberry Pi alongside a standard GPS module and screen. Open-source libraries like IridiumSBD (for C++/Arduino) or Python CLI tools handle the serial AT commands to transmit up to 340 bytes per message and receive up to 270 bytes. <a href="https://github.com/Juanezm/iridium-sbd">1</a>, <a href="https://www.hackster.io/nootropicdesign/iridium-satellite-communication-with-arduino-b29cfd">2</a>, <a href="https://github.com/TeslaNeuro/ESP32-Iridium-9603-module-SatCommunication">3</a>, <a href="https://www.iridium.com/products/rockblock-9603">4</a></p></li>
+
+<li><p><strong>Satellite Network &amp; Gateway</strong> (Commercial Subscription): When your device transmits, the Iridium satellite network routes the packet down to a commercial ground gateway (such as Ground Control's Cloudloop), which forwards the payload to your own web server via HTTP webhooks or email. Line rental typically starts around $15–$20/month plus a few cents per message. <a href="https://www.hackster.io/nootropicdesign/iridium-satellite-communication-with-arduino-b29cfd">1</a>, <a href="https://www.iridium.com/products/rockblock-9603">2</a></p></li>
+
+<li><p><strong>Backend &amp; Tracking UI</strong> (Open Source): On your server, you can run open-source automation tools like Node-RED to bridge incoming satellite webhooks to SMS APIs (like Twilio), Telegram, or Matrix, and feed GPS coordinates into an open-source mapping platform like Traccar so family members can track your route live. <a href="https://www.hackster.io/nootropicdesign/iridium-satellite-communication-with-arduino-b29cfd">1</a>, <a href="https://sourceforge.net/directory/gps/">2</a>, <a href="https://www.goodfirms.co/gps-tracking-software/blog/best-free-open-source-gps-tracking-software">3</a></p></li>
+</ul>
+
+<h3>Key Limitations Compared to Garmin inReach</h3>
+
+<ul>
+<li><strong>No Professional SOS Dispatch</strong>:<br>
+An open-source build can send a distress text to your personal contacts, but it cannot trigger Garmin Response or international COSPAS-SARSAT search-and-rescue coordination. For life-safety emergencies, a certified commercial device or subscription-free <strong>Personal Locator Beacon</strong> (PLB) is still required.</li>
+<li><strong>Higher Upfront Effort &amp; Cost</strong>:<br>
+A bare RockBLOCK 9603 module alone costs roughly $250 before you add a microcontroller, GPS receiver, battery, and weatherproof enclosure—often costing more than a retail satellite communicator while being bulkier and less rugged.</li>
+</ul>
+
+<h3>Hybrid LoRa-to-Satellite Bridges</h3>
+
+<p>Because of these trade-offs, many open-source enthusiasts use Meshtastic on the ground and build a single solar-powered &quot;base station&quot; node that bridges local LoRa mesh messages onto an Iridium modem or Starlink terminal, allowing an entire off-grid group to share one satellite connection. <a href="https://www.outdoorgearlab.com/topics/camping-and-hiking/best-personal-locator-beacon">1</a>, <a href="https://www.youtube.com/watch?v=ieRzgAa1eWM">2</a>, <a href="https://www.iridium.com/products/iridium-9603-module">3</a>, <a href="https://www.hackster.io/nootropicdesign/iridium-satellite-communication-with-arduino-b29cfd">4</a></p>
+
+<hr>
+
+<!-- 
+
+… ⋮ ︙ - ● – — ™ ® © ± ° ¹ ² ³ ¼ ½ ¾ ÷ × ₽ € ¥ £ ¢ ¤ ♻ ⚐ ⚑ ✪ ❤  \ufe0f
+☢ ☣ ☠ ¦ ¶ § † ‡ ß µ Ø ƒ Δ ☡ ☈ ☧ ☩ ✚ ☨ ☦ ☓ ♰ ♱ ✖  ☘  웃 𝐀𝐏𝐏 🡸 🡺 ➔
+ℹ️ ⚠️ ✅ ⌛ 🚀 🚧 🛠️ 🔧 🔍 🧪 👈 ⚡ ❌ 💡 🔒 📊 📈 🧩 📦 🥇 ✨️ 🔚
+
+# Markdown Cheatsheet
+
+[Markdown Cheatsheet](https://github.com/adam-p/markdown-here/wiki/Markdown-Cheatsheet "Wiki @ GitHub")
+
+# README HyperLink
+
+README ([MD](__PATH__/README.md)|[HTML](__PATH__/README.html)) 
+
+# Bookmark
+
+- Target
+<a name="foo"></a>
+
+- Reference
+[Foo](#foo)
+
+-->
+ 
+    </main>
+
+    <script src="https://sempernow.github.io/refpages/sa/js/base.js"></script>
+    <script>
+        ;(function(o, undefined){
+            'use strict'
+            window.addEventListener('load', () => {
+                ;(() => {})//()
+                ;(() => {})//()
+                ;(() => { // FOO LAB
+                    const log = o.log('foo')
+                        ,main = o.css('MAIN')
+                    log('foo')
+                    o.toDOM(main, '<h1>TEST</h1>')
+                })//()
+            })
+        })( (typeof window !== 'undefined') 
+            && (window[__APP__] = window[__APP__] || {})
+                || (typeof global !== 'undefined') 
+                    && (global[__APP__] = global[__APP__] || {})
+        );
+    </script>
+</body>
+</html>

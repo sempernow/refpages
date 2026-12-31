@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <title>K8s.root-user-mapping</title>
+    <link rel="icon" href="https://sempernow.github.io/refpages/sa/favicon.png">
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/normalize.css">
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/main.css">
+    <!--
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/dev.css">
+    -->
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/hljs.github.min.css">
+    <style>
+
+    </style>
+    <script src="https://sempernow.github.io/refpages/sa/js/hl.min.js"></script>
+    <script>hljs.highlightAll()</script>
+</head>
+<body>
+    <main>
+        <h1>Mapping container root to host non-root</h1>
+
+<h2>Background : Kernel vs. Root vs. Non-root</h2>
+
+<p>The relationship between &quot;kernel processes&quot; and the &quot;<code>root</code>&quot; user is often misunderstood because kernel mode and root privileges are <em>different concepts</em>.</p>
+
+<h3>Kernel Mode vs. Root User</h3>
+
+<ul>
+<li>Kernel Mode: This is a CPU hardware state. In this mode, code has unrestricted access to hardware and memory.
+
+<ul>
+<li>Beyond User Identity: Kernel threads (like <code>kthreadd</code> or <code>kswapd</code>) run entirely in kernel space. Because they are part of the kernel itself, they do not need to check permissions against a &quot;user&quot;.</li>
+<li>Displayed as Root: When you view these threads in tools like htop or ps, they are typically shown as being owned by root (<code>UID 0</code>) for convenience and system compatibility.</li>
+<li>Initialization: The kernel starts the first process (<code>init</code> or <code>systemd</code>) as root. All subsequent user-space processes are children of this root process unless privileges are explicitly dropped.</li>
+</ul></li>
+<li>Root User (<code>UID 0</code>): This is a software-level identity managed by the kernel. The kernel is programmed to grant a process with <code>UID 0</code> nearly all permissions.</li>
+</ul>
+
+<h3>Summary Table</h3>
+
+<table>
+<thead>
+<tr>
+<th>Feature</th>
+<th>User Process (Non-Root)</th>
+<th>User Process (Root)</th>
+<th>Kernel Thread</th>
+</tr>
+</thead>
+
+<tbody>
+<tr>
+<td>CPU Mode</td>
+<td>User Mode (usually)</td>
+<td>User Mode (usually)</td>
+<td>Always Kernel Mode</td>
+</tr>
+
+<tr>
+<td>User ID</td>
+<td>&gt; 0</td>
+<td>0</td>
+<td>Typically shown as 0 (Root)</td>
+</tr>
+
+<tr>
+<td>Permissions</td>
+<td>Restricted</td>
+<td>&quot;Superuser&quot; (granted by kernel)</td>
+<td>Unrestricted (is part of the kernel)</td>
+</tr>
+</tbody>
+</table>
+
+<h3>Identify kernel threads</h3>
+
+<p>The primary giveaway is that <strong><em>kernel threads lack a user-space executable</em></strong>,
+meaning they have no &quot;command line&quot; or &quot;mapped memory&quot; in the traditional sense.</p>
+
+<ol>
+<li>Using the <code>ps</code> Command (The Square Bracket Convention)
+By convention, kernel threads are shown with their names inside square brackets in process lists.
+
+<ul>
+<li>Command: <code>ps aux</code> or <code>ps -ef</code></li>
+<li>What to look for: Processes like <code>[kthreadd],</code> <code>[ksoftirqd/0]</code>, or <code>[kworker/uX:X]</code>.</li>
+<li>Filtering: To see only kernel threads, you can filter for processes whose parent is <code>PID 2</code> (<code>kthreadd</code>), which is the ancestor of all modern kernel threads.</li>
+<li><code>ps --ppid 2 -p 2</code></li>
+</ul></li>
+<li>Checking for an Empty Command Line<br>
+A definitive technical way to identify a kernel thread is to check its command line in the <code>/proc</code> filesystem. Since kernel threads do not have a binary file on disk, their cmdline file is empty.
+
+<ul>
+<li>Command: <code>cat /proc/&lt;PID&gt;/cmdline</code></li>
+<li>Result: If the output is completely empty (no text at all), it is a kernel thread.</li>
+</ul></li>
+<li>Using <code>htop</code> (Visual Indicators)<br>
+Provides built-in visual cues for kernel threads.
+
+<ul>
+<li>Color Coding: In many default configurations, kernel threads are displayed in a different color (often red or green depending on your theme).</li>
+<li>Toggling: You can press <strong>Shift + K</strong> while inside htop to hide or show kernel threads to see the difference.</li>
+<li>Setup: In the htop setup menu (<strong>F2</strong>), under &quot;<strong>Display options</strong>,&quot; you can specifically check &quot;<strong>Hide kernel threads</strong>&quot; to clean up your view.</li>
+</ul></li>
+<li>Inspecting Memory Maps<br>
+Because kernel threads operate entirely within the kernel's address space, they do not have private user-space memory maps.
+
+<ul>
+<li>Command: <code>cat /proc/&lt;PID&gt;/maps</code></li>
+<li>Result: For a real kernel thread, this file will be empty. If it contains data (like library links), it is a user-space process.</li>
+</ul></li>
+</ol>
+
+<h3>Container process</h3>
+
+<p>An OCI container process is not necessarily running as root on your host system, even if it claims to be &quot;root&quot; inside the container. This is the core functional difference between &quot;rootful&quot; and &quot;rootless&quot; container engines like Podman.</p>
+
+<ol>
+<li>Identity vs. Privilege (The Mapping)<br>
+In rootless mode, Podman uses a kernel feature called User Namespaces to perform a &quot;sleight of hand&quot; with User IDs (UIDs).
+
+<ul>
+<li>Inside the Container: The process sees itself as UID 0 (root).
+This allows it to perform internal tasks like installing packages via <code>apt</code> or <code>yum</code>.</li>
+<li>On the Host: The kernel maps that &quot;root&quot; identity to your regular user UID (e.g., UID 1000).</li>
+<li>The Result: If the process &quot;breaks out&quot; of the container, it only has the permissions of your normal user. It cannot modify system files, access other users' data, or shut down the machine.</li>
+</ul></li>
+<li>Rootless vs. Rootful Comparison
+| Feature | Rootful (e.g., Default Docker) | Rootless (e.g., Podman) |
+|---|---|---|
+| Host Process Owner | root (UID 0) | Your User (e.g., UID 1000) |
+| Container &quot;root&quot; | Real host root | Mapped to your host UID |
+| System Risk | High (can compromise host) | Low (limited to your user) |
+| Capabilities | Full (can load kernel modules) | Restricted (cannot load modules) |</li>
+
+<li><p>Verification Command<br>
+You can see this mapping in action on your own machine.
+Run a container and check the &quot;Host User&quot; (<code>HUSER</code>) vs the &quot;Container User&quot; (<code>USER</code>):</p>
+
+<pre><code class="language-bash">podman run -d --name test_user alpine sleep 100
+podman top test_user user huser
+</code></pre></li>
+
+<li><p>The output will show root in the USER column but your actual numeric UID in the HUSER column.</p></li>
+
+<li><p>When it is actually Root<br>
+The process is only truly running as host root if:</p>
+
+<ul>
+<li>You prefixed the command with sudo (e.g., sudo podman run...).</li>
+<li>You are using the default Docker daemon, which runs as a root-privileged service.</li>
+</ul></li>
+</ol>
+
+<h2>Kubernetes support for root-user mapping</h2>
+
+<p>Kubernetes can map container root to a non-root host UID using User Namespaces, but it depends on your specific distribution's version and underlying components (CRI and Kernel).</p>
+
+<p>This feature allows a process to have full root (UID 0) privileges inside the container (e.g., to run apt-get or yum) while remaining a completely unprivileged non-root user on the host system.</p>
+
+<h3>Requirements : Host OS and Kubernetes Distros</h3>
+
+<p>As of <strong>Kubernetes v1.33</strong> (released April 2025), user namespace support is enabled by default.</p>
+
+<ol>
+<li>Cloud Managed Services
+
+<ul>
+<li>AWS <strong>EKS</strong>: Supports user namespaces starting with Kubernetes 1.33. It requires using <a href="https://github.com/bottlerocket-os/bottlerocket/issues/3328"><strong>Bottlerocket OS</strong></a> (v1.33 variant) or a kernel version 6.12+ with user.max_user_namespaces enabled.</li>
+<li>Azure <strong>AKS</strong>: Support is <a href="https://github.com/Azure/AKS/issues/3949">Generally Available</a> for clusters running v1.33+ using Ubuntu 24.04 or Azure Linux 3.0 nodes.</li>
+<li>Google <strong>GKE</strong>: While GKE documentation frequently references standard namespaces for multi-tenancy, it follows the upstream K8s release cycle and supports this feature in clusters updated to v1.33+.</li>
+</ul></li>
+<li>On-Prem &amp; Lightweight Distributions<br>
+Support for these depends heavily on the Container Runtime (CRI) version bundled with them. You generally need containerd 2.0+ or CRI-O 1.25+.
+
+<ul>
+<li><strong>k3s</strong> / <strong>rke2</strong>: Since these are based on upstream Kubernetes and use containerd, they support user namespaces in versions aligned with K8s 1.30 (Beta) or 1.33 (Stable/Default).</li>
+<li><strong>k0s</strong>: Built as a &quot;plain vanilla&quot; distribution, k0s supports any feature available in the upstream version it packages. You can use user namespaces in k0s v1.33+.</li>
+<li><strong>kind</strong>: Supports user namespaces if the host running the kind nodes (usually your laptop/server) has a modern kernel (6.3+) and you use a kind node image based on Kubernetes 1.30+.</li>
+</ul></li>
+</ol>
+
+<h3>Summary of Prerequisites</h3>
+
+<p>To successfully map container root to host non-root, your environment must meet these three criteria:</p>
+
+<ol>
+<li>Kubernetes Version: 1.30+ (Beta) or 1.33+ (Stable/Default).</li>
+<li>Container Runtime: containerd v2.0+ or CRI-O v1.25+.</li>
+<li>Linux Kernel: Ideally <strong>v6.3</strong> or greater to handle &quot;<strong><code>idmapped mounts</code></strong>&quot;,
+which allow the kernel to correctly map file ownership between the host and container.</li>
+</ol>
+
+<h3>How it Works in Kubernetes</h3>
+
+<p>As of <strong>Kubernetes v1.33+</strong>, support for user namespaces is enabled by default.</p>
+
+<ul>
+<li>Mapping Strategy: When you enable this feature, the kubelet assigns a unique range of UIDs/GIDs from the host to the pod. For example, UID 0 inside the container might be mapped to UID 100,000 on the host.</li>
+<li>Opt-in Requirement: You must explicitly tell Kubernetes to use a separate user namespace for a pod.</li>
+<li>Security Benefit: If a process escapes the container, it only has the permissions of that high-numbered, unprivileged host UID, effectively neutralizing many &quot;container breakout&quot; attacks.</li>
+</ul>
+
+<h3>Implementation</h3>
+
+<p>To use this, your cluster must be running on a compatible Linux kernel and container runtime , e.g.,  <a href="https://kubernetes.io/blog/2025/04/25/userns-enabled-by-default/">containerd 2.0+</a>
+or CRI-O 1.30+. You then <strong>configure the pod <code>spec</code></strong> as follows:</p>
+
+<pre><code class="language-yaml">...
+spec:
+  hostUsers: false  # This triggers the use of a separate user namespace
+  containers:
+  - name: my-app
+    image: alpine
+    securityContext:
+      runAsUser: 0  # Still root INSIDE the container
+</code></pre>
+
+<h3>Kubernetes vs. Rootless Podman</h3>
+
+<p>While the underlying technology (Linux User Namespaces) is the same,
+the execution differs:</p>
+
+<ul>
+<li><strong>Podman Rootless</strong>: The entire container engine (Podman itself) runs as your user.</li>
+<li><strong>Kubernetes</strong>: The node components (Kubelet/Runtime) typically still run as host root,
+but they use kernel features to &quot;jail&quot; the container processes into a non-privileged UID range.</li>
+</ul>
+
+<h3>Linux Kernel LTS versions</h3>
+
+<p>Linux v6.3 is not an LTS release and never will be.
+ It reached End-of-Life (EOL) in July 2023,
+ meaning it no longer receives any security patches or bug fixes.</p>
+
+<p>The Linux kernel maintainers typically designate only one version per year as &quot;Longterm&quot; (LTS). For the 6.x series, the official LTS versions are:</p>
+
+<ul>
+<li>Linux 6.1: Supported until December 2027.</li>
+<li>Linux 6.6: Supported until December 2027.</li>
+<li>Linux 6.12: Supported until December 2028.</li>
+<li>Linux 6.18: Supported until December 2028. [4, 7, 8, 9]</li>
+</ul>
+
+<h4>Current LTS Status (as of March 2026)</h4>
+
+<table>
+<thead>
+<tr>
+<th>Kernel Version</th>
+<th>Type</th>
+<th>Release Date</th>
+<th>Projected EOL</th>
+</tr>
+</thead>
+
+<tbody>
+<tr>
+<td>6.19</td>
+<td>Stable (Mainline)</td>
+<td>Feb 2026</td>
+<td>~May 2026</td>
+</tr>
+
+<tr>
+<td>6.18</td>
+<td>LTS</td>
+<td>Nov 2025</td>
+<td>Dec 2028</td>
+</tr>
+
+<tr>
+<td>6.12</td>
+<td>LTS</td>
+<td>Nov 2024</td>
+<td>Dec 2028</td>
+</tr>
+
+<tr>
+<td>6.6</td>
+<td>LTS</td>
+<td>Oct 2023</td>
+<td>Dec 2027</td>
+</tr>
+
+<tr>
+<td>6.3</td>
+<td>EOL</td>
+<td>Apr 2023</td>
+<td>July 2023 (Ended)</td>
+</tr>
+</tbody>
+</table>
+
+<p>Recently, in early 2026, maintainers extended the support periods for 6.6, 6.12, and 6.18 to provide more stability for enterprise distributions like <strong>Debian 13</strong> and <strong>RHEL 10</strong>.</p>
+
+<h2>RHEL 9 Support for root-user Mapping</h2>
+
+<p>To support root-user mapping (User Namespaces) on RHEL 9, you face a specific challenge: while the software (Kubernetes/containerd) supports it, the RHEL 9 kernel (5.14) lacks the critical &quot;<strong><code>idmapped mounts</code></strong>&quot; feature required for seamless volume support. [1, 2]
+However, you can achieve this mapping using the following version combinations, depending on whether you need volume support (e.g., mounting ConfigMaps or PVCs). [3, 4]</p>
+
+<h3>1. <strong>Recommended Combination</strong> (Production-Ready)</h3>
+
+<p>To avoid severe performance penalties, you need containerd 2.0+, which is designed to handle the modern Kubernetes user namespace implementation. [5, 6]</p>
+
+<table>
+<thead>
+<tr>
+<th>Component [5, 6, 7]</th>
+<th>Minimum Version</th>
+<th>Reason</th>
+</tr>
+</thead>
+
+<tbody>
+<tr>
+<td>Kubernetes</td>
+<td>v1.33+</td>
+<td>User namespaces are enabled by default.</td>
+</tr>
+
+<tr>
+<td>containerd</td>
+<td>v2.0+</td>
+<td>Required for compatibility with K8s 1.27+ redesign.</td>
+</tr>
+
+<tr>
+<td>crun</td>
+<td>v1.9+</td>
+<td>RHEL 9's default runtime (crun) must be updated to support the mapping.</td>
+</tr>
+</tbody>
+</table>
+
+<h3>2. The <strong>RHEL 9 Kernel Limitation</strong></h3>
+
+<p>RHEL 9 uses Kernel 5.14. [8, 9]</p>
+
+<ul>
+<li>The Problem: Standard Kubernetes user namespace support for volumes (like tmpfs for Secrets/Tokens) requires Kernel 6.3+ for idmapped mounts.</li>
+<li>The RHEL Behavior: On RHEL 9, containerd will fall back to manually chowning every file in the container image to the new UID/GID during startup.</li>
+<li>Impact: This causes significantly slower pod startup times and higher disk I/O. [1, 6]</li>
+</ul>
+
+<h3>3. Alternative: CRI-O on RHEL 9</h3>
+
+<p>If you are using OpenShift (OKD) or a distribution that supports <a href="https://cri-o.io/">CRI-O</a>, the limitations of containerd 1.7 do not apply as strictly. [6]</p>
+
+<ul>
+<li>CRI-O Version: v1.25+.</li>
+<li>Runtime: Use crun (RHEL 9's default) rather than runc. [5, 6]</li>
+</ul>
+
+<h3>Summary Table for RHEL 9 Setup</h3>
+
+<table>
+<thead>
+<tr>
+<th>Goal [3, 6]</th>
+<th>K8s Version</th>
+<th>Runtime Version</th>
+<th>Performance</th>
+</tr>
+</thead>
+
+<tbody>
+<tr>
+<td>Modern/Default</td>
+<td>1.33+</td>
+<td>containerd 2.0+</td>
+<td>Slow Startup (due to Kernel 5.14)</td>
+</tr>
+
+<tr>
+<td>Legacy/Experimental</td>
+<td>1.25 - 1.26</td>
+<td>containerd 1.7</td>
+<td>Slow Startup &amp; Limited Volume Support</td>
+</tr>
+</tbody>
+</table>
+
+<p>Warning: RHEL 9 security profiles (STIGs) often disable user namespaces by default (<code>user.max_user_namespaces = 0</code>). You <strong>must manually enabl</strong>e this via <code>sysctl</code> before the mapping will work.</p>
+
+<h3>Test / Verify</h3>
+
+<p>To verify and enable root-user mapping (User Namespaces) on RHEL 9, use the following steps.</p>
+
+<h4>1. Enable User Namespaces on the Host [1]</h4>
+
+<p>RHEL 9 often disables user namespaces by default for security hardening (e.g., DISA STIGs). You must enable them and ensure enough namespaces are available for your pods. [2, 3]</p>
+
+<ul>
+<li>Temporary Enable:<br>
+<code>sudo sysctl -w user.max_user_namespaces=1024</code></li>
+<li>Persistent Enable:<br>
+Add the following to a new file, e.g., <code>/etc/sysctl.d/99-userns.conf</code>:
+<code>user.max_user_namespaces = 10000</code></li>
+<li>Apply Changes:<br>
+<code>sudo sysctl --system</code> [4, 5]</li>
+</ul>
+
+<h4>2. Configure Subordinate IDs [6]</h4>
+
+<p>The Kubelet requires a range of UIDs/GIDs on the host to map into the container. These ranges must be defined for the user running the container process (or the kubelet identity). [7, 8]</p>
+
+<ul>
+<li>Check existing ranges: cat /etc/subuid</li>
+
+<li><p>Add a range (Example for a 65k ID range)  [7] :</p>
+
+<pre><code class="language-bash">sudo usermod --add-subuids 100000-165535 &lt;user&gt;
+sudo usermod --add-subgids 100000-165535 &lt;user&gt;
+</code></pre></li>
+</ul>
+
+<h4>3. Test Pod Manifest</h4>
+
+<p>This manifest explicitly requests a separate user namespace.
+On RHEL 9 (Kernel 5.14), containerd 2.0+ will use this to map the container's root to a high-numbered host UID. [8, 9]</p>
+
+<pre><code class="language-yaml">apiVersion: v1kind: Podmetadata:
+name: userns-verifyspec:
+hostUsers: false  # Required: Tells K8s to use a separate User Namespace
+containers:
+- name: alpine
+    image: alpine
+    command: [&quot;sleep&quot;, &quot;3600&quot;]
+    securityContext:
+    runAsUser: 0   # Root INSIDE the container
+</code></pre>
+
+<h4>4. <strong>Verification Commands</strong></h4>
+
+<p>Once the pod is running, verify the &quot;sleight of hand&quot; mapping:</p>
+
+<ul>
+<li>Inside the Container:<br>
+<code>kubectl exec userns-verify -- id</code></li>
+<li>Expected Result: u<code>id=0(root) gid=0(root)</code></li>
+<li>On the RHEL 9 Host:<br>
+Find the process ID and check its real owner:<br>
+<code>ps -ef | grep sleep</code></li>
+<li>Expected Result: The process will be owned by a high-numbered UID
+(e.g., <code>100000</code>) rather than <code>root</code>. [3, 10]</li>
+</ul>
+
+<p>Performance Note: Because RHEL 9 uses Kernel 5.14, it lacks &quot;<code>idmapped mounts</code>&quot;. Expect a delay during pod startup while the runtime recursively changes ownership (<code>chown</code>) of the container's filesystem to match your new UID range. [9, 11, 12, 13]</p>
+
+<ul>
+<li>[1] <a href="https://unix.stackexchange.com/questions/602408/how-can-i-enable-user-namespaces-and-have-it-persist-after-reboot">https://unix.stackexchange.com</a></li>
+<li>[2] <a href="https://www.tenable.com/audits/items/DISA_STIG_Red_Hat_Enterprise_Linux_9_v1r3.audit:f856b6805cdafa29a742cf7e7e036e84">https://www.tenable.com</a></li>
+<li>[3] <a href="https://www.redhat.com/en/blog/rootless-podman-user-namespace-modes">https://www.redhat.com</a></li>
+<li>[4] <a href="https://www.tenable.com/audits/items/DISA_STIG_Red_Hat_Enterprise_Linux_9_v2r7.audit:eb666b04677ec48fc4c0685153645dc6">https://www.tenable.com</a></li>
+<li>[5] <a href="https://ato-pathways.com/catalogs/xccdf/benchmarks/ssg-rhel9-ds.xml:latest/items/xccdf_org.ssgproject.content_rule_sysctl_user_max_user_namespaces_no_remediation">https://ato-pathways.com</a></li>
+<li>[6] <a href="https://kubernetes.io/docs/concepts/workloads/pods/user-namespaces/">https://kubernetes.io</a></li>
+<li>[7] <a href="https://oneuptime.com/blog/post/2026-03-04-configure-user-namespaces-podman-rootless-rhel-9/view">https://oneuptime.com</a></li>
+<li>[8] <a href="https://kubernetes.io/docs/concepts/workloads/pods/user-namespaces/">https://kubernetes.io</a></li>
+<li>[9] <a href="https://github.com/containerd/containerd/blob/main/docs/user-namespaces/README.md">https://github.com</a></li>
+<li>[10] <a href="https://kubernetes.io/docs/tasks/configure-pod-container/security-context/">https://kubernetes.io</a></li>
+<li>[11] <a href="https://sourcegraph.com/github.com/containerd/containerd/-/blob/docs/user-namespaces/README.md">https://sourcegraph.com</a></li>
+<li>[12] <a href="https://docs.redhat.com/en/documentation/red_hat_enterprise_linux/9/html-single/considerations_in_adopting_rhel_9/index">https://docs.redhat.com</a></li>
+<li>[13] <a href="https://www.redhat.com/en/blog/rootless-podman-user-namespace-modes">https://www.redhat.com</a></li>
+</ul>
+
+<h2>Talos OS + Kubernetes</h2>
+
+<p><a href="https://www.cncf.io/online-programs/cloud-native-live-talos-linux-for-kubernetes/">Talos Linux is a CNCF project</a> that meets the technical requirements for the Kubernetes user namespace remapping feature (often referred to as root-user mapping) due to its modern kernel and container-focused architecture. [1, 2]</p>
+
+<ul>
+<li>Talos v1.9.0: Uses Linux kernel 6.12.5</li>
+<li>Talos v1.12.3: Uses Linux kernel 6.18.8</li>
+</ul>
+
+<h3>Compliance Requirements [3]</h3>
+
+<ul>
+<li><strong>Kernel Version</strong>:<br>
+Kubernetes user namespace support for pods with volumes (including Secrets and ConfigMaps) requires Linux kernel 6.3 or later for idmap mounts. Talos Linux consistently ships with <a href="https://www.talos.dev/">current stable Linux versions</a>.</li>
+<li><strong>Container Runtime</strong>:<br>
+The feature requires a CRI-compatible runtime that supports user namespaces, such as containerd (v1.7+). Talos is built specifically to run <a href="https://cloudkoffer.dev/provisioning/kubernetes/talos/">containerd</a> and includes it as one of its few core binaries.</li>
+<li><strong>Filesystem Support</strong>:<br>
+For <code>idmap mounts</code> to work with persistent volumes, the underlying filesystem must support them. Talos uses XFS for node storage, which supports these mappings. [4, 5, 6, 7, 8]</li>
+</ul>
+
+<h3>Configuration</h3>
+
+<p>While Talos supports the underlying technology,
+you must configure the following to enable the feature: [7, 9]</p>
+
+<ul>
+<li><strong>Feature Gates</strong>:<br>
+Ensure the UserNamespacesSupport feature gate is enabled in your Kubernetes version (it is <a href="https://kubernetes.io/blog/2025/04/25/userns-enabled-by-default/">enabled by default</a> starting in v1.33).</li>
+<li><strong>UID/GID Ranges</strong>:<br>
+The kubelet must be configured with a subordinate UID/GID range. This range must be a multiple of 65,536 and cannot use IDs from the 0-65,535 range.</li>
+
+<li><p><strong>Pod Configuration</strong>:<br>
+To trigger the mapping, pods must set &quot;<code>hostUsers: false</code>&quot; in their security context. [4, 5, 10]</p></li>
+
+<li><p>[1] <a href="https://www.safespring.com/blogg/2025/2025-03-talos-linux-on-openstack/#:~:text=Traditional%20operating%20systems%20are%20designed%20for%20static%2C,integrate%20with%20CI/CD%20pipelines%20and%20infrastructure%2Das%2Dcode%20workflows.">https://www.safespring.com</a></p></li>
+
+<li><p>[2] <a href="https://dev.to/sergelogvinov/install-talos-on-any-cloud-servers-2b2e">https://dev.to</a></p></li>
+
+<li><p>[3] <a href="https://oneuptime.com/blog/post/2026-03-03-check-talos-linux-system-requirements-before-installation/view">https://oneuptime.com</a></p></li>
+
+<li><p>[4] <a href="https://kubernetes.io/docs/concepts/workloads/pods/user-namespaces/">https://kubernetes.io</a></p></li>
+
+<li><p>[5] <a href="https://kubernetes.io/blog/2025/04/25/userns-enabled-by-default/">https://kubernetes.io</a></p></li>
+
+<li><p>[6] <a href="https://cloudkoffer.dev/provisioning/kubernetes/talos/">https://cloudkoffer.dev</a></p></li>
+
+<li><p>[7] <a href="https://blog.yadutaf.fr/2024/03/14/introduction-to-talos-kubernetes-os/">https://blog.yadutaf.fr</a></p></li>
+
+<li><p>[8] <a href="https://kubernetes.io/docs/concepts/workloads/pods/user-namespaces/#:~:text=To%20use%20user%20namespaces%20with%20Kubernetes%2C%20you,to%20use%20this%20feature%20with%20Kubernetes%20pods:">https://kubernetes.io</a></p></li>
+
+<li><p>[9] <a href="https://docs.siderolabs.com/talos/v1.11/security/machine-config-oauth">https://docs.siderolabs.com</a></p></li>
+
+<li><p>[10] <a href="https://kubernetes.io/docs/tasks/configure-pod-container/user-namespaces/">https://kubernetes.io</a></p></li>
+</ul>
+
+<!-- 
+
+… ⋮ ︙ • ● – — ™ ® © ± ° ¹ ² ³ ¼ ½ ¾ ÷ × ₽ € ¥ £ ¢ ¤ ♻ ⚐ ⚑ ✪ ❤  \ufe0f
+☢ ☣ ☠ ¦ ¶ § † ‡ ß µ Ø ƒ Δ ☡ ☈ ☧ ☩ ✚ ☨ ☦ ☓ ♰ ♱ ✖  ☘  웃 𝐀𝐏𝐏 🡸 🡺 ➔
+ℹ️ ⚠️ ✅ ⌛ 🚀 🚧 🛠️ 🔧 🔍 🧪 👈 ⚡ ❌ 💡 🔒 📊 📈 🧩 📦 🥇 ✨️ 🔚
+
+# Markdown Cheatsheet
+
+[Markdown Cheatsheet](https://github.com/adam-p/markdown-here/wiki/Markdown-Cheatsheet "Wiki @ GitHub")
+
+# README HyperLink
+
+README ([MD](__PATH__/README.md)|[HTML](__PATH__/README.html)) 
+
+# Bookmark
+
+- Target
+<a name="foo"></a>
+
+- Reference
+[Foo](#foo)
+
+-->
+ 
+    </main>
+
+    <script src="https://sempernow.github.io/refpages/sa/js/base.js"></script>
+    <script>
+        ;(function(o, undefined){
+            'use strict'
+            window.addEventListener('load', () => {
+                ;(() => {})//()
+                ;(() => {})//()
+                ;(() => { // FOO LAB
+                    const log = o.log('foo')
+                        ,main = o.css('MAIN')
+                    log('foo')
+                    o.toDOM(main, '<h1>TEST</h1>')
+                })//()
+            })
+        })( (typeof window !== 'undefined') 
+            && (window[__APP__] = window[__APP__] || {})
+                || (typeof global !== 'undefined') 
+                    && (global[__APP__] = global[__APP__] || {})
+        );
+    </script>
+</body>
+</html>

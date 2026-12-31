@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <title>Python.Jupyter</title>
+    <link rel="icon" href="https://sempernow.github.io/refpages/sa/favicon.png">
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/normalize.css">
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/main.css">
+    <!--
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/dev.css">
+    -->
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/hljs.github.min.css">
+    <style>
+
+    </style>
+    <script src="https://sempernow.github.io/refpages/sa/js/hl.min.js"></script>
+    <script>hljs.highlightAll()</script>
+</head>
+<body>
+    <main>
+        <h1><a href="https://docs.jupyter.org/en/latest/what_is_jupyter.html" title="docs.jupyter.org">Jupyter</a> | <a href="https://jupyter.org/" title="jupyter.org">JupyterLab</a></h1>
+
+<blockquote>
+<p>Free and built of open standards, it serves web services<br>
+for <strong><em>interactive computing</em></strong> <strong>across all programming languages</strong>.</p>
+</blockquote>
+
+<p>JupyterLab is the latest <strong>web-based IDE</strong> for notebooks, code, and data.
+Its flexible interface allows users to configure and arrange workflows in data science, scientific computing, computational journalism, and machine learning.
+A modular design invites extensions to expand and enrich functionality.</p>
+
+<hr>
+
+<h2>Use Cases</h2>
+
+<p>Jupyter is widely used, but typically as a <strong>complement</strong> to development environments rather than a team's <em>primary</em> IDE for day-to-day Python work.</p>
+
+<p><strong>Where Jupyter shines (and sees heavy adoption):</strong></p>
+
+<ul>
+<li><strong>Data science and ML experimentation</strong> — exploratory analysis, prototyping models, visualizing results. This is its sweet spot.</li>
+<li><strong>Education and training</strong> — universities and corporate training programs love it for spinning up consistent environments for learners.</li>
+<li><strong>Shared compute access</strong> — giving teams access to GPU clusters or large-memory machines without everyone needing local resources.</li>
+<li><strong>Reproducible research</strong> — notebooks as shareable, documented analysis artifacts.</li>
+</ul>
+
+<p><strong>Where teams typically use something else:</strong></p>
+
+<p>For production code, libraries, applications, and serious software engineering, most teams still reach for traditional IDEs like VS Code, PyCharm, or Neovim. The reasons:</p>
+
+<ul>
+<li>Notebooks don't play nicely with version control (diffs are ugly, merge conflicts are painful)</li>
+<li>Testing, linting, and refactoring tooling is weaker</li>
+<li>Code organization patterns (modules, packages) don't map well to notebook cells</li>
+<li>Debugging experience is more limited</li>
+</ul>
+
+<p><strong>The common pattern</strong> is a hybrid: Jupyter for exploration and prototyping, then graduating code to <code>.py</code> modules in a proper IDE once it matures. Some teams use VS Code's remote development or code-server as their centralized dev environment instead, which gives them the shared infrastructure benefits without the notebook constraints.</p>
+
+<p>Given your ML learning project, Jupyter could be useful for the experimentation phase, but you're already doing the right thing building proper Python modules — that'll serve you better long-term.</p>
+
+<hr>
+
+<h2>Install</h2>
+
+<ul>
+<li><strong>Jupyter Notebook</strong><br>
+a simplified, lightweight notebook authoring experience</li>
+<li><strong>JupyterLab</strong><br>
+a feature-rich, tabbed multi-notebook editing environment with additional tools like a customizable interface layout and system console</li>
+</ul>
+
+<h3>Install a Standalone <a href="https://github.com/jupyter/notebook" title="github.com/jupyter/notebook">Jupyter Notebook (Interface)</a> on a Host</h3>
+
+<p>The bare notebook is obsoleted by JupyterLab</p>
+
+<p><a href="https://docs.jupyter.org/en/latest/install.html"><strong>Install</strong></a> / <strong>Run</strong>:</p>
+
+<pre><code class="language-bash">jupyter notebook
+</code></pre>
+
+<ul>
+<li>This starts a jupyter notebook server<br>
+at its default address: <a href="http://127.0.0.1:8888">http://127.0.0.1:8888</a></li>
+</ul>
+
+<h3>Containerized JupyterLab Server : <a href="https://jupyter-docker-stacks.readthedocs.io/en/latest/">Jupyter Docker Stacks</a> | <a href="https://quay.io/organization/jupyter"><code>quay.io/.../jupyter</code></a></h3>
+
+<pre><code class="language-bash">## JupyterLab (default)
+docker run -p 8888:8888 quay.io/jupyter/scipy-notebook:2025-12-31
+
+## Jupyter Notebook (Classic) 
+docker run -it --rm \
+    -p 8888:8888 \
+    -e DOCKER_STACKS_JUPYTER_CMD=notebook \
+    -v &quot;${PWD}&quot;:/home/jovyan/work \
+    quay.io/jupyter/scipy-notebook:2025-12-31
+
+</code></pre>
+
+<ul>
+<li>Browse to the reported link, e.g.,<br>
+<code>http://localhost:8888/lab?token=abc123...</code></li>
+</ul>
+
+<h3>Anaconda Distribution | <a href="https://www.anaconda.com/docs/main">Anaconda Docs</a> | <a href="https://hub.docker.com/r/continuumio/anaconda3"><code>continuumio/anaconda3</code></a></h3>
+
+<ul>
+<li>Large <a href="https://anaconda.org" title="Anaconda.org">Python repository</a> with dependency management
+
+<ul>
+<li>Data Science and ML focus</li>
+</ul></li>
+<li><a href="https://docs.conda.io/en/latest/" title="docs.conda.io">Conda</a> package and environment manager</li>
+<li>Jupyter Notebook and JupyterLab</li>
+<li>Desktop app (Navigator) or CLI</li>
+<li>Works on Windows, macOS, and Linux</li>
+</ul>
+
+<p>Start a Jupyter Notebook server and interact with Anaconda via browser:</p>
+
+<pre><code class="language-bash"># Run JupyterLab server; bind mount to PWD
+docker run --rm -v $(pwd):/mnt -p 8888:8888 continuumio/anaconda3 /bin/bash -c &quot;
+    jupyter notebook --ip='*' --port=8888 --no-browser --allow-root
+&quot;
+
+# ... similarly, adding configuration
+docker run --rm -v $(pwd):/opt/notebooks -p 8888:8888 continuumio/anaconda3 /bin/bash -c &quot;
+    conda install jupyter -y --quiet &amp;&amp; \
+    mkdir -p /opt/notebooks &amp;&amp; \
+    jupyter notebook \
+    --notebook-dir=/opt/notebooks --ip='*' --port=8888 \
+    --no-browser --allow-root
+&quot;
+</code></pre>
+
+<p>Output of run command has URL including AuthN token :<br>
+<a href="http://localhost:8888/tree?token=abc123..">http://localhost:8888/tree?token=abc123..</a>.</p>
+
+<ol>
+<li>Menu select: <strong>View</strong> &gt; <strong>JupyterLab</strong><br>
+(Browse to <code>/lab</code>)</li>
+
+<li><p>Button select: <strong>Launcher</strong> &gt; <strong>Other</strong> &gt; <strong>Terminal</strong></p>
+
+<pre><code class="language-bash"># bash
+(base) root@5d7a981fb001:/# conda --version
+conda 24.11.3
+(base) root@5d7a981fb001:/# python --version
+Python 3.12.7
+(base) root@5efa6d6dc284:/# ls -hl /mnt
+...
+drwxr-xr-x 1 1000 1000 4.0K Jan  4 16:38 agentic-systems
+...
+(base) root@5efa6d6dc284:/# 
+</code></pre>
+
+<ul>
+<li><p>Ok to bind mount container path that does not exist until <code>mkdir</code></p>
+
+<pre><code class="language-bash">(base) root@cbc789e75217:/# ls -hl /opt/notebooks/
+...
+drwxr-xr-x 1 1000 1000 4.0K Jan  4 16:38 agentic-systems
+...
+</code></pre></li>
+</ul></li>
+</ol>
+
+<h4>Tutorials</h4>
+
+<ul>
+<li><a href="https://learning.anaconda.com/courses/get-started-with-anaconda">Get Started with Anaconda</a></li>
+<li><a href="https://learning.anaconda.com/courses/jupyter-notebook-basics">Jupyter Notebook Basics</a></li>
+</ul>
+
+<h3><a href="https://github.com/jupyterhub/zero-to-jupyterhub-k8s"><strong>JupyterHub</strong> Server on K8s</a> | <a href="https://z2jh.jupyter.org/en/stable/">Docs</a></h3>
+
+<p>Designed for developer teams, the Jupiter<strong>Hub</strong> service spawns a Jupiter<strong>Lab</strong> environment per user.</p>
+
+<ul>
+<li><a href="https://z2jh.jupyter.org/en/stable/kubernetes/other-infrastructure/step-zero-other.html">Self-hosted K8s</a></li>
+<li><a href="https://hub.jupyter.org/helm-chart/">Helm Chart</a> <a href="https://z2jh.jupyter.org/en/stable/jupyterhub/installation.html#install-jupyterhub">Installation</a></li>
+<li><a href="https://z2jh.jupyter.org/en/stable/resources/reference.html#helm-chart-configuration-reference">Configuration</a></li>
+</ul>
+
+<h2>JupyterLab Interface Sections</h2>
+
+<hr>
+
+<h3>1. <strong>File Browser</strong> (Left Panel)</h3>
+
+<p><strong>Purpose</strong>: Navigate your project directory structure</p>
+
+<p><strong>How to use</strong>:</p>
+
+<ul>
+<li>Double-click <code>notebooks/any.ipynb</code> to open a notebook</li>
+<li>Right-click files to open, rename, or copy</li>
+<li>Drag and drop files between directories</li>
+</ul>
+
+<hr>
+
+<h3>2. <strong>Main Work Area</strong> (Center)</h3>
+
+<p><strong>Purpose</strong>: Where notebooks, terminals, and other documents are opened</p>
+
+<hr>
+
+<h3>3. <strong>Launcher</strong> Tab</h3>
+
+<p>Usually opens by default at <code>localhost:8888/lab</code>.
+The Launcher <strong>contains several sections</strong>:</p>
+
+<h4>A. <a href="https://docs.jupyter.org/en/latest/#what-is-a-notebook">Notebook</a> Section</h4>
+
+<blockquote>
+<p>The Classic Notebook Interface; notebook authoring application.</p>
+</blockquote>
+
+<p>The Jupyter Notebook is the project's original web application
+for creating and sharing computational documents.
+It offers a simple, streamlined, document-centric experience.</p>
+
+<p><strong>Purpose</strong>: Create and work with interactive Python notebooks</p>
+
+<p><strong>Contains</strong>:</p>
+
+<ul>
+<li><strong>Notebook</strong>s (<code>*.ipynb</code>)</li>
+<li><strong>Kernel</strong> (<code>.ipykernel</code>) : A notebook's <a href="https://ipython.readthedocs.io/en/stable/index.html">IPython</a> <strong>REPL</strong>
+
+<ul>
+<li>Executes the notebook code (cells);</li>
+<li>Manages environment<br>
+Tracks variables and returns results.</li>
+<li>Click to create a new notebook</li>
+</ul></li>
+</ul>
+
+<h4>B. Console Section (REPL)</h4>
+
+<p><strong>Purpose</strong>: Interactive Python consoles (REPL environment)</p>
+
+<p><strong>Contains</strong>: <strong>Python 3</strong>: Launch a Python console session</p>
+
+<p><strong>How to use</strong>:</p>
+
+<ul>
+<li>Quick debugging without creating a full notebook</li>
+
+<li><p>Test small code snippets:</p>
+
+<pre><code class="language-python"># Quick test of a function
+from src.nn.activations import sigmoid
+print(sigmoid(0))
+</code></pre></li>
+
+<li><p>Use when you need to test imports or check module availability</p></li>
+</ul>
+
+<h4>C. Other Section</h4>
+
+<p>WebUI &gt; Other &gt; Terminal</p>
+
+<p><strong>Purpose</strong>: Various tools and utilities</p>
+
+<p><strong>Contains</strong>:</p>
+
+<ul>
+<li><strong>Text File</strong> - Create/edit Python scripts, config files, etc.
+
+<ul>
+<li>Use to edit <code>.py</code> files directly in browser</li>
+</ul></li>
+<li><strong>Markdown File</strong> - Documentation
+
+<ul>
+<li>Create <code>README.md</code> or documentation</li>
+<li>Write notes about your neural network implementation</li>
+</ul></li>
+<li><strong>Terminal</strong> - <strong><em>Most useful</em></strong> at Docker setup!
+
+<ul>
+<li>Full Linux terminal in the container</li>
+
+<li><p>Access the project directory.</p>
+
+<pre><code class="language-bash">(base) jovyan@7fe2e861c719:~$ pwd
+/home/jovyan
+</code></pre>
+
+<ul>
+<li>User &quot;<strong><code>joyvan</code></strong>&quot; (derived from &quot;Jovian&quot;, meaning &quot;like Jupiter&quot;) is a community in-joke and a term used to describe community members; a whimsical way of labeling the default user in their pre-built Docker images.</li>
+</ul></li>
+</ul></li>
+</ul>
+
+<hr>
+
+<h2>Usage</h2>
+
+<p>TODO</p>
+
+<h2><strong>Quick Start Guide</strong>:</h2>
+
+<ol>
+<li><strong>Open browser</strong>: <code>http://localhost:8888</code></li>
+<li><strong>Open an existing notebook</strong>: Click <code>notebooks/any.ipynb</code></li>
+<li><strong>Create new experiments</strong>: Click &quot;Python 3&quot; under Notebook</li>
+<li><strong>Debug or run commands</strong>: Open &quot;Terminal&quot; under Other section</li>
+<li><strong>Edit source code</strong>: Use &quot;Text File&quot; or terminal editor</li>
+</ol>
+
+<!-- 
+
+… ⋮ ︙ • ● – — ™ ® © ± ° ¹ ² ³ ¼ ½ ¾ ÷ × ₽ € ¥ £ ¢ ¤ ♻ ⚐ ⚑ ✪ ❤  \ufe0f
+☢ ☣ ☠ ¦ ¶ § † ‡ ß µ Ø ƒ Δ ☡ ☈ ☧ ☩ ✚ ☨ ☦ ☓ ♰ ♱ ✖  ☘  웃 𝐀𝐏𝐏 🡸 🡺 ➔
+ℹ️ ⚠️ ✅ ⌛ 🚀 🚧 🛠️ 🔧 🔍 🧪 👈 ⚡ ❌ 💡 🔒 📊 📈 🧩 📦 🥇 ✨️ 🔚
+
+# Markdown Cheatsheet
+
+[Markdown Cheatsheet](https://github.com/adam-p/markdown-here/wiki/Markdown-Cheatsheet "Wiki @ GitHub")
+
+# README HyperLink
+
+README ([MD](__PATH__/README.md)|[HTML](__PATH__/README.html)) 
+
+# Bookmark
+
+- Target
+<a name="foo"></a>
+
+- Reference
+[Foo](#foo)
+
+-->
+ 
+    </main>
+
+    <script src="https://sempernow.github.io/refpages/sa/js/base.js"></script>
+    <script>
+        ;(function(o, undefined){
+            'use strict'
+            window.addEventListener('load', () => {
+                ;(() => {})//()
+                ;(() => {})//()
+                ;(() => { // FOO LAB
+                    const log = o.log('foo')
+                        ,main = o.css('MAIN')
+                    log('foo')
+                    o.toDOM(main, '<h1>TEST</h1>')
+                })//()
+            })
+        })( (typeof window !== 'undefined') 
+            && (window[__APP__] = window[__APP__] || {})
+                || (typeof global !== 'undefined') 
+                    && (global[__APP__] = global[__APP__] || {})
+        );
+    </script>
+</body>
+</html>

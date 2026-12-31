@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <title>ISO.vs.QCOW2</title>
+    <link rel="icon" href="https://sempernow.github.io/refpages/sa/favicon.png">
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/normalize.css">
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/main.css">
+    <!--
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/dev.css">
+    -->
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/hljs.github.min.css">
+    <style>
+
+    </style>
+    <script src="https://sempernow.github.io/refpages/sa/js/hl.min.js"></script>
+    <script>hljs.highlightAll()</script>
+</head>
+<body>
+    <main>
+        <h1>ISO vs. QCOW2</h1>
+
+<p><strong>Static vs. Dynamic File Formats</strong></p>
+
+<h2>ISO (<strong>I</strong>nternational <strong>O</strong>rganization for <strong>S</strong>tandardization)</h2>
+
+<p>ISO is a <strong>static</strong>, read-only disc image (like a CD/DVD) used as bootable installation media. Used to install an OS into a virtual disk (like a QCOW2 file).</p>
+
+<ul>
+<li><strong>Purpose</strong>: A universal format for disc images (CD, DVD, Blu-ray) used for installation or live systems.</li>
+<li><strong>Key Features</strong>:
+
+<ul>
+<li><strong>Static</strong>: A fixed snapshot of disc content, generally read-only.</li>
+<li><strong>Bootable</strong>: Contains boot sectors for installing operating systems or running live environments.</li>
+</ul></li>
+<li><strong>Use Case</strong>: Providing <strong>installation media</strong> for <code>virt-install</code>, <code>virt-manager</code>, or physical hardware.</li>
+</ul>
+
+<h2>QCOW2 (<strong>Q</strong>EMU <strong>C</strong>opy-<strong>O</strong>n-<strong>W</strong>rite v<strong>2</strong>)</h2>
+
+<p>QCOW2 is a <strong>dynamic</strong>, feature-rich virtual disk format for KVM/QEMU,
+offering snapshots, thin provisioning, and compression. The QCOW file is used as the actual storage for a running virtual machine.</p>
+
+<ul>
+<li><strong>Purpose</strong>: A virtual hard disk storage format for virtual machines (VMs).</li>
+<li><strong>Key Features</strong>:
+
+<ul>
+<li><strong>Copy-On-Write</strong> (COW): Efficiently stores changes in separate files, using backing images.</li>
+<li><strong>Snapshots</strong>: Allows taking snapshots of VM states for easy rollback.</li>
+<li><strong>Thin Provisioning</strong>: Grows dynamically as needed, saving space.</li>
+<li><strong>Compression &amp; Encryption</strong>: Supports built-in compression and encryption.</li>
+</ul></li>
+<li><strong>Use Case</strong>: The primary storage format for both OS and data of a <em>running</em> <strong>KVM/QEMU VM</strong>.</li>
+</ul>
+
+<hr>
+
+<h2>Copy-on-Write (CoW)</h2>
+
+<p>An optimization technique where resources (like memory or files) are shared instead of immediately copied when a duplicate is requested.</p>
+
+<p>The system delays copying until a process actually modifies the data, creating a private copy only when necessary. This boosts efficiency, reduces memory usage, and speeds up operations like system calls (e.g., fork()) and file system snapshots.</p>
+
+<h3>Key Aspects of CoW:</h3>
+
+<ul>
+<li><strong>How it Works</strong>: <strong>When a resource is duplicated, both the original and the new copy point to the same physical memory</strong>. When a write operation occurs on either, the system detects this, copies the data to a new location, and updates the references.</li>
+<li><strong>Performance Benefits</strong>: Because copying is deferred, operations that would otherwise be slow (like duplicating large data structures) become near-instantaneous, improving overall system responsiveness.</li>
+<li><strong>Applications</strong>:
+
+<ul>
+<li><strong>Operating Systems</strong>: Used in virtual memory management, particularly when creating new processes (fork), allowing the child process to share memory pages with the parent until modifying them.</li>
+<li><strong>File Systems</strong>: Used in systems like <strong>Btrfs</strong> and <strong>ZFS</strong> to allow for fast snapshotting and to prevent data corruption.</li>
+<li><strong>Programming Languages &amp; Data Science</strong>: Implemented in libraries like <strong>pandas</strong> (Python) and <strong>Swift</strong> to optimize data manipulation by preventing unnecessary copying of dataframes or objects.</li>
+</ul></li>
+<li><strong>Limitations</strong>: While efficient for read-heavy workloads, CoW <em>can introduce latency during write operations</em>, as the first modification requires time to create the copy.</li>
+</ul>
+
+<h3>Benefits of CoW:</h3>
+
+<ul>
+<li><strong>Memory Efficiency</strong>: Reduces memory footprint by sharing unmodified data.</li>
+<li><strong>Reduced Overhead</strong>: Speeds up processes by avoiding unnecessary data duplication.</li>
+<li><strong>Instant Snapshots</strong>: Enables near-instant creation of data, file, or virtual machine clones.</li>
+</ul>
+
+<!-- 
+
+… ⋮ ︙ • ● – — ™ ® © ± ° ¹ ² ³ ¼ ½ ¾ ÷ × ₽ € ¥ £ ¢ ¤ ♻ ⚐ ⚑ ✪ ❤  \ufe0f
+☢ ☣ ☠ ¦ ¶ § † ‡ ß µ Ø ƒ Δ ☡ ☈ ☧ ☩ ✚ ☨ ☦ ☓ ♰ ♱ ✖  ☘  웃 𝐀𝐏𝐏 🡸 🡺 ➔
+ℹ️ ⚠️ ✅ ⌛ 🚀 🚧 🛠️ 🔧 🔍 🧪 👈 ⚡ ❌ 💡 🔒 📊 📈 🧩 📦 🥇 ✨️ 🔚
+
+# Markdown Cheatsheet
+
+[Markdown Cheatsheet](https://github.com/adam-p/markdown-here/wiki/Markdown-Cheatsheet "Wiki @ GitHub")
+
+# README HyperLink
+
+README ([MD](__PATH__/README.md)|[HTML](__PATH__/README.html)) 
+
+# Bookmark
+
+- Target
+<a name="foo"></a>
+
+- Reference
+[Foo](#foo)
+
+-->
+ 
+    </main>
+
+    <script src="https://sempernow.github.io/refpages/sa/js/base.js"></script>
+    <script>
+        ;(function(o, undefined){
+            'use strict'
+            window.addEventListener('load', () => {
+                ;(() => {})//()
+                ;(() => {})//()
+                ;(() => { // FOO LAB
+                    const log = o.log('foo')
+                        ,main = o.css('MAIN')
+                    log('foo')
+                    o.toDOM(main, '<h1>TEST</h1>')
+                })//()
+            })
+        })( (typeof window !== 'undefined') 
+            && (window[__APP__] = window[__APP__] || {})
+                || (typeof global !== 'undefined') 
+                    && (global[__APP__] = global[__APP__] || {})
+        );
+    </script>
+</body>
+</html>

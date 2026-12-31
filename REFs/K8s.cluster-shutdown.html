@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <title>K8s.cluster-shutdown</title>
+    <link rel="icon" href="https://sempernow.github.io/refpages/sa/favicon.png">
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/normalize.css">
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/main.css">
+    <!--
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/dev.css">
+    -->
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/hljs.github.min.css">
+    <style>
+
+    </style>
+    <script src="https://sempernow.github.io/refpages/sa/js/hl.min.js"></script>
+    <script>hljs.highlightAll()</script>
+</head>
+<body>
+    <main>
+        <h1>Graceful Shutdown of kubeadm cluster</h1>
+
+<p>UPDATE: <a href="https://kubernetes.io/docs/concepts/cluster-administration/node-shutdown/#configuring-graceful-node-shutdown">Configure Graceful Node Shutdown</a></p>
+
+<hr>
+
+<p>To gracefully shut down a Kubernetes cluster: Drain workloads first to prevent data corruption,
+stop the control plane components in order,
+and then shut down the underlying node operating systems. [1, 2, 3, 4, 5]</p>
+
+<h2>1. Drain the Worker Nodes</h2>
+
+<p>Evict all running pods from your worker nodes so they reschedule gracefully elsewhere or terminate cleanly.
+Run this for each worker node: [6, 7]</p>
+
+<pre><code class="language-bash">kubectl drain &lt;worker-node-name&gt; --ignore-daemonsets --delete-emptydir-data
+</code></pre>
+
+<h2>2. Back Up the Cluster State</h2>
+
+<p>Take a final, clean snapshot of the etcd database from a healthy control plane node: [8]</p>
+
+<pre><code class="language-bash">ETCDCTL_API=3 etcdctl --endpoints=https://127.0.0.1:2379 \
+    --cacert=/etc/kubernetes/pki/etcd/ca.crt \
+    --cert=/etc/kubernetes/pki/etcd/server.crt \
+    --key=/etc/kubernetes/pki/etcd/key.pem \
+    snapshot save /tmp/pre-shutdown-etcd.db
+</code></pre>
+
+<h2>3. Stop the Control Plane Components</h2>
+
+<p>To prevent etcd from losing quorum mid-shutdown, stop the services gracefully.
+On every control plane node, move the static pod manifests out of the kubelet's watch directory: [9]</p>
+
+<pre><code class="language-bash">mkdir -p /etc/kubernetes/tmp
+mv /etc/kubernetes/manifests/* /etc/kubernetes/tmp/
+</code></pre>
+
+<ul>
+<li>Note: Wait 30 seconds for the containers to fully stop. [10]</li>
+</ul>
+
+<h2>4. Stop Kubelet and Container Runtime</h2>
+
+<p>On all nodes (control plane and workers), stop the node agent and the underlying container engine:</p>
+
+<pre><code class="language-bash">sudo systemctl stop kubelet
+sudo systemctl stop containerd  # or crio / docker
+</code></pre>
+
+<h2>5. Shut Down the Operating Systems</h2>
+
+<p>Power off the machines. Always shut down the worker nodes first, followed by the control plane nodes: [11, 12]</p>
+
+<pre><code class="language-bash">sudo shutdown -h now
+</code></pre>
+
+<h2>Power-On Sequence</h2>
+
+<p>When bringing the cluster back up, reverse the process:</p>
+
+<ol>
+<li>Power on all control plane nodes simultaneously so etcd can instantly establish quorum.</li>
+<li>Move the manifests back: <code>mv /etc/kubernetes/tmp/* /etc/kubernetes/manifests/</code></li>
+<li>Power on the worker nodes.</li>
+<li>Uncordon the nodes to allow scheduling: <code>kubectl uncordon &lt;node-name&gt;</code> [13, 14, 15]</li>
+</ol>
+
+<p>[1] <a href="https://cloud.google.com/blog/products/containers-kubernetes/kubernetes-best-practices-terminating-with-grace">https://cloud.google.com</a>
+[2] <a href="https://oneuptime.com/blog/post/2026-02-09-termination-grace-period-clean-shutdowns/view">https://oneuptime.com</a>
+[3] <a href="https://medium.com/@jfpucheu/kubernetes-node-stability-and-performance-tuning-kubelet-for-better-resource-management-e0f95ccfefe9">https://medium.com</a>
+[4] <a href="https://www.microfocus.com/documentation/arcsight/arcsight-platform-21.1/as_platform_admin_guide/Content/platform_maintain/cluster_node_restart.htm?TocPath=Maintaining%20the%20Platform%20and%20Deployed%20Capabilities%7C_____6">https://www.microfocus.com</a>
+[5] <a href="https://www.plural.sh/blog/kubectl-delete-nodes-guide/">https://www.plural.sh</a>
+[6] <a href="https://cast.ai/blog/kubernetes-cordon-how-it-works-and-when-to-use-it/">https://cast.ai</a>
+[7] <a href="https://docs.oracle.com/en-us/iaas/Content/ContEng/Tasks/contengdeletingworkernodes_topic-Notes_on_cordon_and_drain.htm">https://docs.oracle.com</a>
+[8] <a href="https://support.scc.suse.com/s/kb/How-to-recover-a-cluster-when-all-control-plane-nodes-have-failed">https://support.scc.suse.com</a>
+[9] <a href="https://sigridjin.medium.com/building-a-kubernetes-cluster-with-kubeadm-from-theory-to-practice-faebea2eebd5">https://sigridjin.medium.com</a>
+[10] <a href="https://www.gruntwork.io/blog/gracefully-shutting-down-pods-in-a-kubernetes-cluster">https://www.gruntwork.io</a>
+[11] <a href="https://support.hpe.com/hpesc/public/docDisplay?docId=a00111257en_us&amp;page=GUID-9CD02D68-D953-4954-B0F5-250DFCD91CA3.html&amp;docLocale=en_US">https://support.hpe.com</a>
+[12] <a href="https://oneuptime.com/blog/post/2026-03-03-use-talosctl-shutdown-to-power-off-nodes/view">https://oneuptime.com</a>
+[13] <a href="https://docs.okd.io/4.19/backup_and_restore/control_plane_backup_and_restore/disaster_recovery/scenario-2-restoring-cluster-state.html">https://docs.okd.io</a>
+[14] <a href="https://oneuptime.com/blog/post/2026-02-20-kubernetes-etcd-backup-restore/view">https://oneuptime.com</a>
+[15] <a href="https://www.kerno.io/blog/master-kubernetes-with-ease-the-ultimate-kubectl-commands-and-cheat-sheets-guide">https://www.kerno.io</a></p>
+
+<hr>
+
+<!-- 
+
+… ⋮ ︙ • ● – — ™ ® © ± ° ¹ ² ³ ¼ ½ ¾ ÷ × ₽ € ¥ £ ¢ ¤ ♻ ⚐ ⚑ ✪ ❤  \ufe0f
+☢ ☣ ☠ ¦ ¶ § † ‡ ß µ Ø ƒ Δ ☡ ☈ ☧ ☩ ✚ ☨ ☦ ☓ ♰ ♱ ✖  ☘  웃 𝐀𝐏𝐏 🡸 🡺 ➔
+ℹ️ ⚠️ ✅ ⌛ 🚀 🚧 🛠️ 🔧 🔍 🧪 👈 ⚡ ❌ 💡 🔒 📊 📈 🧩 📦 🥇 ✨️ 🔚
+
+# Markdown Cheatsheet
+
+[Markdown Cheatsheet](https://github.com/adam-p/markdown-here/wiki/Markdown-Cheatsheet "Wiki @ GitHub")
+
+# README HyperLink
+
+README ([MD](__PATH__/README.md)|[HTML](__PATH__/README.html)) 
+
+# Bookmark
+
+- Target
+<a name="foo"></a>
+
+- Reference
+[Foo](#foo)
+
+-->
+ 
+    </main>
+
+    <script src="https://sempernow.github.io/refpages/sa/js/base.js"></script>
+    <script>
+        ;(function(o, undefined){
+            'use strict'
+            window.addEventListener('load', () => {
+                ;(() => {})//()
+                ;(() => {})//()
+                ;(() => { // FOO LAB
+                    const log = o.log('foo')
+                        ,main = o.css('MAIN')
+                    log('foo')
+                    o.toDOM(main, '<h1>TEST</h1>')
+                })//()
+            })
+        })( (typeof window !== 'undefined') 
+            && (window[__APP__] = window[__APP__] || {})
+                || (typeof global !== 'undefined') 
+                    && (global[__APP__] = global[__APP__] || {})
+        );
+    </script>
+</body>
+</html>

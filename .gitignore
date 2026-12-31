@@ -2,3 +2,4 @@
 LOG.*
 README.html
 !REFs/*.sql
+!**/*.html

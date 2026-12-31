@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <title>AWS.Gateways</title>
+    <link rel="icon" href="https://sempernow.github.io/refpages/sa/favicon.png">
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/normalize.css">
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/main.css">
+    <!--
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/dev.css">
+    -->
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/hljs.github.min.css">
+    <style>
+
+    </style>
+    <script src="https://sempernow.github.io/refpages/sa/js/hl.min.js"></script>
+    <script>hljs.highlightAll()</script>
+</head>
+<body>
+    <main>
+        <h1>AWS Gateways : Types</h1>
+
+<p>AWS uses several types of gateways to manage internet connectivity, hybrid networking, API management, and on-premises storage integrations. [1, 2, 3, 4]</p>
+
+<h2>Core VPC &amp; Internet Networking Gateways</h2>
+
+<ul>
+<li>I<strong>nternet Gateway</strong> (<strong>IGW</strong>): Connects a VPC directly to the public internet. It enables bidirectional communication for resources with public IP addresses.</li>
+<li><strong>Egress-Only Internet Gateway</strong>: Provides outbound-only internet access. It is used specifically for IPv6 traffic to prevent unsolicited inbound connections.</li>
+<li><strong>NAT Gateway</strong> (<strong>N</strong>etwork <strong>A</strong>ddress <strong>T</strong>ranslation): Allows private subnet instances to securely access the internet outbound. It blocks the public internet from initiating inbound sessions. [1, 10]<br></li>
+</ul>
+
+<h2>Hybrid &amp; Cross-VPC Connectivity Gateways</h2>
+
+<ul>
+<li><strong>Transit Gateway</strong> (<strong>TGW</strong>): VPC-to-VPC connectivity
+and VPC-to-other (Site-to-Site VPN, DXGW) connectivity via <em>Attachments</em>.
+Functions as a cloud router to centralize your network.
+It connects thousands of VPCs, AWS accounts, and on-premises networks together.</li>
+<li><strong>Virtual Private Gateway</strong> (<strong>VGW</strong>): VPC-to-on-prem connectivity.
+Encrypted connectivity between an on-premises network and VPC.
+Used by AWS Managed Services:
+
+<ul>
+<li>AWS Site-to-Site VPN</li>
+<li>AWS Direct Connect (DX[GW])</li>
+</ul></li>
+<li><strong>Direct Connect Gateway</strong> (<strong>DXGW</strong>): VPC to on-premises connectivity.
+A 3rd-party facility that provides a physical, private fiber-optic circuit
+connecting your corporate data center or office directly to the AWS global network.
+It allows on-premises data centers to talk to VPCs across different AWS Regions.</li>
+<li><strong>Local Gateway</strong> (<strong>LGW</strong>): Routes traffic between a VPC and an on-premises local network.
+It is used exclusively inside AWS Outposts deployments. [21, 22, 23, 24]<br></li>
+</ul>
+
+<h2>Application &amp; API Gateways</h2>
+
+<ul>
+<li>Amazon <strong>API Gateway</strong>: A fully managed service to create, publish, and secure HTTP, REST, and WebSocket APIs at scale.</li>
+<li><strong>VPC Resource Gateway</strong>: A networking feature that lets you safely expose cross-account services.
+It bypasses traditional load balancer overhead. [25, 26, 27]<br></li>
+</ul>
+
+<h2>Endpoint &amp; Storage Gateways</h2>
+
+<ul>
+<li><strong>Gateway VPC Endpoint</strong>: Provides private, secure routing to Amazon S3 and Amazon DynamoDB. It keeps data traffic entirely inside the AWS network without an internet gateway.</li>
+<li><strong>AWS Storage Gateway</strong>: Bridges on-premises applications with cloud storage infrastructure. It includes four sub-types:
+
+<ul>
+<li>Amazon S3 File Gateway: Exposes S3 buckets via NFS or SMB filesystems.</li>
+<li>Amazon FSx File Gateway: Delivers low-latency local access to fully managed cloud file shares.</li>
+<li>Volume Gateway: Provides cloud-backed iSCSI block storage volumes to local servers.</li>
+<li>Tape Gateway: Replaces physical tape backup systems with a virtual tape library (VTL) backed by S3. [2, 20, 30, 31, 32]<br></li>
+</ul></li>
+</ul>
+
+<p>[1] <a href="https://artofinfra.com/internet-and-nat-gateways-in-aws/">https://artofinfra.com/internet-and-nat-gateways-in-aws/</a>
+[2] <a href="https://dheerajinampudi.medium.com/all-aws-gateways-in-one-place-with-oneliners-7c0d577d7ba0">https://dheerajinampudi.medium.com/all-aws-gateways-in-one-place-with-oneliners-7c0d577d7ba0</a>
+[3] <a href="https://www.mechanicalrock.io/blog/a-devops-guide-to-aws-transit-gateway">https://www.mechanicalrock.io/blog/a-devops-guide-to-aws-transit-gateway</a>
+[4] <a href="https://dataengineeracademy.com/blog/aws-api-gateway-pricing-factors-and-cost-structure/">https://dataengineeracademy.com/blog/aws-api-gateway-pricing-factors-and-cost-structure/</a>
+[5] <a href="https://www.youtube.com/shorts/RpYd01VPaSY">https://www.youtube.com/shorts/RpYd01VPaSY</a>
+[6] <a href="https://medium.com/awesome-cloud/aws-vpc-difference-between-internet-gateway-and-nat-gateway-c9177e710af6">https://medium.com/awesome-cloud/aws-vpc-difference-between-internet-gateway-and-nat-gateway-c9177e710af6</a>
+[7] <a href="https://cyberpanel.net/blog/route-table-in-aws">https://cyberpanel.net/blog/route-table-in-aws</a>
+[8] <a href="https://cloudviz.io/blog/aws-internet-gateway-vs-nat-gateway">https://cloudviz.io/blog/aws-internet-gateway-vs-nat-gateway</a>
+[9] <a href="https://melchiorre-andrea.medium.com/my-journey-to-aws-solution-architect-exam-part-13-transit-gateway-ecmp-vpc-traffic-mirroring-67897c1aed87">https://melchiorre-andrea.medium.com/my-journey-to-aws-solution-architect-exam-part-13-transit-gateway-ecmp-vpc-traffic-mirroring-67897c1aed87</a>
+[10] <a href="https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-scenarios.html">https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-scenarios.html</a>
+[11] <a href="https://docs.aws.amazon.com/vpc/latest/tgw/what-is-transit-gateway.html">https://docs.aws.amazon.com/vpc/latest/tgw/what-is-transit-gateway.html</a>
+[12] <a href="https://aws.amazon.com/transit-gateway/">https://aws.amazon.com/transit-gateway/</a>
+[13] <a href="https://medium.com/awesome-cloud/aws-transit-gateway-overview-9990fd0aaebb">https://medium.com/awesome-cloud/aws-transit-gateway-overview-9990fd0aaebb</a>
+[14] <a href="https://dev.to/akhil_mittal/different-networking-components-in-aws-5f04">https://dev.to/akhil_mittal/different-networking-components-in-aws-5f04</a>
+[15] <a href="https://help.forcepoint.com/flexedge/sd-wan/en-us/7.1.0/how-to-aws/GUID-C54D3458-0F5D-46F1-92C3-A6F75772DD48.html">https://help.forcepoint.com/flexedge/sd-wan/en-us/7.1.0/how-to-aws/GUID-C54D3458-0F5D-46F1-92C3-A6F75772DD48.html</a>
+[16] <a href="https://docs.aws.amazon.com/vpc/latest/userguide/gateway-route-tables.html">https://docs.aws.amazon.com/vpc/latest/userguide/gateway-route-tables.html</a>
+[17] <a href="https://docs.aws.amazon.com/vpc/latest/tgw/tgw-route-tables.html">https://docs.aws.amazon.com/vpc/latest/tgw/tgw-route-tables.html</a>
+[18] <a href="https://tutorialsdojo.com/amazon-vpc/">https://tutorialsdojo.com/amazon-vpc/</a>
+[19] <a href="https://medium.com/@servifyspheresolutions/aws-customer-gateway-da230f3f1929">https://medium.com/@servifyspheresolutions/aws-customer-gateway-da230f3f1929</a>
+[20] <a href="https://medium.com/@shaunak-deo/different-types-of-aws-gateways-and-when-to-use-each-c76c44b70d6e">https://medium.com/@shaunak-deo/different-types-of-aws-gateways-and-when-to-use-each-c76c44b70d6e</a>
+[21] <a href="https://docs.aws.amazon.com/vpc/latest/userguide/route-table-options.html">https://docs.aws.amazon.com/vpc/latest/userguide/route-table-options.html</a>
+[22] <a href="https://d1.awsstatic.com/product-marketing/Outposts/Hybrid%20Data%20Management%20Solution%20Brief.pdf">https://d1.awsstatic.com/product-marketing/Outposts/Hybrid%20Data%20Management%20Solution%20Brief.pdf</a>
+[23] <a href="https://www.cloudzero.com/blog/amazon-vpc-pricing/">https://www.cloudzero.com/blog/amazon-vpc-pricing/</a>
+[24] <a href="https://www.systemsarchitect.io/services/aws-outposts/settings/pt/aws-outposts-settings-local-gateway-lgw-configuration">https://www.systemsarchitect.io/services/aws-outposts/settings/pt/aws-outposts-settings-local-gateway-lgw-configuration</a>
+[25] <a href="https://api7.ai/top-11-api-gateways-platforms-compared">https://api7.ai/top-11-api-gateways-platforms-compared</a>
+[26] <a href="https://docs.aws.amazon.com/apigateway/latest/developerguide/welcome.html">https://docs.aws.amazon.com/apigateway/latest/developerguide/welcome.html</a>
+[27] <a href="https://aws.amazon.com/blogs/networking-and-content-delivery/vpc-resource-gateways-implementation-patterns-and-use-cases/">https://aws.amazon.com/blogs/networking-and-content-delivery/vpc-resource-gateways-implementation-patterns-and-use-cases/</a>
+[28] <a href="https://docs.aws.amazon.com/vpc/latest/privatelink/gateway-endpoints.html">https://docs.aws.amazon.com/vpc/latest/privatelink/gateway-endpoints.html</a>
+[29] <a href="https://www.linkedin.com/pulse/exploring-various-gateways-aws-nikitha-mariam-koshy">https://www.linkedin.com/pulse/exploring-various-gateways-aws-nikitha-mariam-koshy</a>
+[30] <a href="https://the-erin.hashnode.dev/gateways-in-aws">https://the-erin.hashnode.dev/gateways-in-aws</a>
+[31] <a href="https://aws.amazon.com/storagegateway/features/">https://aws.amazon.com/storagegateway/features/</a>
+[32] <a href="https://aws.amazon.com/storagegateway/">https://aws.amazon.com/storagegateway/</a></p>
+
+<hr>
+
+<!-- 
+
+… ⋮ ︙ - ● – — ™ ® © ± ° ¹ ² ³ ¼ ½ ¾ ÷ × ₽ € ¥ £ ¢ ¤ ♻ ⚐ ⚑ ✪ ❤  \ufe0f
+☢ ☣ ☠ ¦ ¶ § † ‡ ß µ Ø ƒ Δ ☡ ☈ ☧ ☩ ✚ ☨ ☦ ☓ ♰ ♱ ✖  ☘  웃 𝐀𝐏𝐏 🡸 🡺 ➔
+ℹ️ ⚠️ ✅ ⌛ 🚀 🚧 🛠️ 🔧 🔍 🧪 👈 ⚡ ❌ 💡 🔒 📊 📈 🧩 📦 🥇 ✨️ 🔚
+
+# Markdown Cheatsheet
+
+[Markdown Cheatsheet](https://github.com/adam-p/markdown-here/wiki/Markdown-Cheatsheet "Wiki @ GitHub")
+
+# README HyperLink
+
+README ([MD](__PATH__/README.md)|[HTML](__PATH__/README.html)) 
+
+# Bookmark
+
+- Target
+<a name="foo"></a>
+
+- Reference
+[Foo](#foo)
+
+-->
+ 
+    </main>
+
+    <script src="https://sempernow.github.io/refpages/sa/js/base.js"></script>
+    <script>
+        ;(function(o, undefined){
+            'use strict'
+            window.addEventListener('load', () => {
+                ;(() => {})//()
+                ;(() => {})//()
+                ;(() => { // FOO LAB
+                    const log = o.log('foo')
+                        ,main = o.css('MAIN')
+                    log('foo')
+                    o.toDOM(main, '<h1>TEST</h1>')
+                })//()
+            })
+        })( (typeof window !== 'undefined') 
+            && (window[__APP__] = window[__APP__] || {})
+                || (typeof global !== 'undefined') 
+                    && (global[__APP__] = global[__APP__] || {})
+        );
+    </script>
+</body>
+</html>

@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <title>K8s.VPA</title>
+    <link rel="icon" href="https://sempernow.github.io/refpages/sa/favicon.png">
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/normalize.css">
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/main.css">
+    <!--
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/dev.css">
+    -->
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/hljs.github.min.css">
+    <style>
+
+    </style>
+    <script src="https://sempernow.github.io/refpages/sa/js/hl.min.js"></script>
+    <script>hljs.highlightAll()</script>
+</head>
+<body>
+    <main>
+        <h1>K8s VPA | Kubernetes v1.33+ (beta) or v1.35+ (GA)</h1>
+
+<p>Kubernetes VPA (<strong>V</strong>ertical <strong>P</strong>od <strong>A</strong>utoscaler) has existed for years;
+however, it just became significantly more useful with a major feature that went <strong>stable in late 2025</strong>.</p>
+
+<p>Here’s the breakdown:</p>
+
+<ul>
+<li><strong>Mature Core</strong>: VPA adjusts CPU/memory requests for pods based on usage.
+It's an <strong>optional add-on</strong> installed via CRD, not part of the core Kubernetes API .</li>
+<li><strong>The &quot;New&quot; Breakthrough</strong>: The <strong>In-Place Pod Resize</strong> feature graduated to <strong>GA in Kubernetes v1.35</strong> (Dec 2025) .
+Previously, VPA <strong>had to evict and restart</strong> your pod to change resources. Now it can update them <strong>without a restart</strong> .</li>
+<li><strong>What This Means</strong>: This is huge for <strong>stateful workloads</strong> (like databases) where restarts are disruptive.
+It also enables features like &quot;startup CPU boosts&quot; to handle heavy initialization phases .</li>
+</ul>
+
+<h2>Q:</h2>
+
+<p>If using VPA, is <code>qosClass</code> <code>Guaranteed</code> advised, or do we set <code>limits</code> higher than <code>requests</code>?</p>
+
+<h2>A:</h2>
+
+<p><strong>Yes, the <code>Guaranteed</code> QoS class is generally advised</strong> for production workloads with VPA;
+set <code>limits</code> <strong>equal to</strong> <code>requests</code>. It provides the most stable and predictable performance. Pods with <code>Guaranteed</code> QoS are considered the most critical and are the <strong>last to be evicted</strong> when nodes are under memory pressure. For production, this stability is highly recommended.</p>
+
+<h3>💡 How VPA Handles Each QoS Class</h3>
+
+<p>Since VPA can adjust your resources, here is how it works with different QoS classes:</p>
+
+<ul>
+<li><strong><code>Guaranteed</code> Mode (<code>requests == limits</code>)</strong>: VPA provides a single <code>target</code> recommendation, and <a href="https://github.com/fairwindsops/goldilocks" title="GitHub/FairwindsOps/goldilocks"><strong>Goldilocks</strong></a> (a common VPA dashboard tool) suggests setting <strong>both</strong> your request and limit to this exact <code>target</code> value. This is the recommended path for production stability.</li>
+<li><strong><code>Burstable</code> Mode (<code>requests &lt; limits</code>)</strong>: VPA provides <code>lowerBound</code> and <code>upperBound</code> recommendations. The advice is to set your <strong>request</strong> to <code>lowerBound</code> and your <strong>limit</strong> to <code>upperBound</code>. This offers more flexibility but lower stability than Guaranteed.</li>
+</ul>
+
+<h3>⚠️ Critical Warning for In-Place Resizes</h3>
+
+<p>With the new <strong>in-place</strong> updates (GA in K8s 1.35), an important rule applies:
+<strong>VPA cannot change a Pod's QoS class during an in-place resize</strong>.</p>
+
+<p>Therefore, if you start a Pod with <code>requests &lt; limits</code> (<code>Burstable</code>),
+VPA cannot resize it in-place to become <code>Guaranteed</code> (<code>requests == limits</code>) without restarting it.
+To benefit from zero-restart in-place updates on VPA,
+you should <strong>pre-configure your pods with <code>Guaranteed</code> QoS</strong> (<code>requests == limits</code>) from the start.</p>
+
+<p><strong>Recommendation</strong>: For production workloads that need stability,
+set <code>requests == limits</code> (<code>Guaranteed</code> QoS) and let VPA recommend the optimal target value for both.</p>
+
+<p>If you are using the <strong><code>InPlaceOrRecreate</code></strong> update mode with this configuration, you get the best of both worlds: <strong>stability</strong> (Guaranteed QoS) and <strong>zero-restart</strong> resource adjustments (in-place resizes).</p>
+
+<hr>
+
+<h2>Example</h2>
+
+<p>Here’s a complete, production-ready example. It includes a <strong>Deployment</strong> with <code>Guaranteed</code> QoS and a <strong>VPA</strong> that will adjust it without restarts.</p>
+
+<h3>1. The <code>Deployment</code> (<code>Guaranteed</code> QoS)</h3>
+
+<pre><code class="language-yaml">apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: my-app
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: my-app
+  template:
+    metadata:
+      labels:
+        app: my-app
+    spec:
+      containers:
+      - name: app
+        image: nginx
+        resources:
+          requests:
+            cpu: &quot;500m&quot;      # Request = Limit
+            memory: &quot;512Mi&quot;  # Request = Limit
+          limits:
+            cpu: &quot;500m&quot;      # Equal to request → Guaranteed QoS
+            memory: &quot;512Mi&quot;  # Equal to request → Guaranteed QoS
+</code></pre>
+
+<h3>2. The VPA (In-Place Updates Enabled)</h3>
+
+<pre><code class="language-yaml">apiVersion: autoscaling.k8s.io/v1
+kind: VerticalPodAutoscaler
+metadata:
+  name: my-app-vpa
+spec:
+  targetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: my-app
+  updatePolicy:
+    updateMode: &quot;InPlaceOrRecreate&quot;  # Prefers zero-restart updates
+  resourcePolicy:
+    containerPolicies:
+    - containerName: app
+      mode: &quot;Auto&quot;                   # VPA can both recommend and apply
+      minAllowed:
+        cpu: &quot;100m&quot;
+        memory: &quot;100Mi&quot;
+      maxAllowed:
+        cpu: &quot;2&quot;
+        memory: &quot;4Gi&quot;
+</code></pre>
+
+<h3>3. What Happens Next</h3>
+
+<ul>
+<li>VPA will recommend a <strong>single <code>target</code></strong> value (e.g., <code>cpu: 750m</code>, <code>memory: 1Gi</code>).</li>
+<li>Because you used <code>requests == limits</code>, the pod has <code>Guaranteed</code> QoS.</li>
+<li>With <code>updateMode: InPlaceOrRecreate</code>, VPA will update both the <strong>request and limit</strong> to the target value <strong>without restarting</strong> the pod.</li>
+<li>The pod stays <code>Guaranteed</code> throughout—no evictions, no QoS demotion.</li>
+</ul>
+
+<h3>4. Pro Tip: Use Goldilocks to See Recommendations</h3>
+
+<p>Install Goldilocks (a VPA dashboard) to easily view what VPA is recommending before it applies changes:</p>
+
+<pre><code class="language-bash">kubectl create namespace goldilocks
+kubectl apply -f https://raw.githubusercontent.com/FairwindsOps/goldilocks/master/install/goldilocks.yaml
+</code></pre>
+
+<p>Then check the VPA object directly:</p>
+
+<pre><code class="language-bash">kubectl describe vpa my-app-vpa
+</code></pre>
+
+<p>Look for the <code>Recommendation</code> section to see the suggested <code>target</code> value.</p>
+
+<h2>🚀 Step-by-Step Test with Kind</h2>
+
+<p>Testing VPA's <code>InPlaceOrRecreate</code> mode locally with Kind is a great way to see it in action.
+ However, it needs some specific setup.</p>
+
+<h3>1. Create a Kind Cluster (K8s 1.35+)</h3>
+
+<p>You need K8s <strong>1.33+</strong> (with feature gate) or <strong>1.35+</strong> (GA) to support in-place updates
+.</p>
+
+<pre><code class="language-bash">cat &lt;&lt;EOF | kind create cluster --config=-
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+featureGates:
+  InPlacePodVerticalScaling: true
+EOF
+</code></pre>
+
+<h3>2. Install VPA &amp; Metrics Server</h3>
+
+<p>Use the official script. The <strong>VPA 1.7+</strong> has <code>InPlaceOrRecreate</code> enabled by default;
+for older versions, you need to enable the feature gate.</p>
+
+<pre><code class="language-bash"># Install Metrics Server (required for VPA)
+kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/latest/download/components.yaml
+
+# Install VPA
+git clone https://github.com/kubernetes/autoscaler.git
+cd autoscaler/vertical-pod-autoscaler
+./hack/vpa-up.sh
+</code></pre>
+
+<h3>3. Deploy Workload &amp; VPA</h3>
+
+<p>Create a file <code>vpa-demo.yaml</code>.
+This example uses a CPU-stressed pod with <strong>very low initial requests</strong> to force VPA to act.</p>
+
+<pre><code class="language-yaml">
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: stress-app
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: stress
+  template:
+    metadata:
+      labels:
+        app: stress
+    spec:
+      containers:
+      - name: stress
+        image: ubuntu
+        command: [&quot;/bin/sh&quot;, &quot;-c&quot;]
+        args: [&quot;apt-get update &amp;&amp; apt-get install -y stress-ng &amp;&amp; stress-ng --cpu 1 --timeout 600s&quot;]
+        resources:
+          requests:
+            cpu: &quot;50m&quot;   # Intentionally low to trigger scaling
+            memory: &quot;100Mi&quot;
+          limits:
+            cpu: &quot;100m&quot;
+            memory: &quot;200Mi&quot;
+---
+apiVersion: autoscaling.k8s.io/v1
+kind: VerticalPodAutoscaler
+metadata:
+  name: stress-vpa
+spec:
+  targetRef:
+    apiVersion: &quot;apps/v1&quot;
+    kind: Deployment
+    name: stress-app
+  updatePolicy:
+    updateMode: &quot;InPlaceOrRecreate&quot;
+  resourcePolicy:
+    containerPolicies:
+    - containerName: '*'
+      minAllowed:
+        cpu: 50m
+        memory: 50Mi
+      maxAllowed:
+        cpu: 200m          # &lt;-- This acts as a hard cap
+        memory: 500Mi
+</code></pre>
+
+<p>Apply it: <code>kubectl apply -f vpa-demo.yaml</code></p>
+
+<h3>⚠️ Common &quot;Gotchas&quot; &amp; Troubleshooting</h3>
+
+<ul>
+<li><strong><code>Too few replicas</code> Log</strong>: If the VPA logs show <code>&quot;Too few replicas&quot; livePods=1 requiredPods=2</code>, the Updater is refusing to act because your Deployment has fewer than 2 replicas. This is a safety feature. <strong>Fix:</strong> Set <code>--min-replicas=1</code> in the VPA Updater deployment args or ensure your Deployment has at least 2 replicas.</li>
+<li><strong>CPU vs. Memory Scaling</strong>:
+
+<ul>
+<li><strong>CPU</strong>: VPA can increase and <strong>decrease</strong> CPU in-place.</li>
+<li><strong>Memory</strong>: VPA can increase memory in-place, but decreasing it can cause a <strong>container restart or pod eviction</strong> depending on the <code>resizePolicy</code>.</li>
+</ul></li>
+<li><strong>Timing</strong>: Recommendations need 24-48 hours to stabilize. For testing, you can wait until the <code>status.recommendation</code> appears in <code>kubectl describe vpa stress-vpa</code>.</li>
+</ul>
+
+<h3>📖 Key Concepts to Know</h3>
+
+<ul>
+<li><code>resizePolicy</code>: Set this on your container spec to control restart behavior. <code>restartPolicy: NotRequired</code> allows memory decreases without restarting the container (the default for Kubernetes 1.35+).</li>
+<li><code>InPlaceOrRecreate</code> Fallback: If an in-place update fails (e.g., new requests exceed node capacity), VPA will fall back to recreating the pod.</li>
+</ul>
+
+<p>This setup gives you a safe sandbox to observe how VPA reacts to load without affecting production.</p>
+
+<p>###</p>
+
+<!-- 
+
+… ⋮ ︙ • ● – — ™ ® © ± ° ¹ ² ³ ¼ ½ ¾ ÷ × ₽ € ¥ £ ¢ ¤ ♻ ⚐ ⚑ ✪ ❤  \ufe0f
+☢ ☣ ☠ ¦ ¶ § † ‡ ß µ Ø ƒ Δ ☡ ☈ ☧ ☩ ✚ ☨ ☦ ☓ ♰ ♱ ✖  ☘  웃 𝐀𝐏𝐏 🡸 🡺 ➔
+ℹ️ ⚠️ ✅ ⌛ 🚀 🚧 🛠️ 🔧 🔍 🧪 👈 ⚡ ❌ 💡 🔒 📊 📈 🧩 📦 🥇 ✨️ 🔚
+
+# Markdown Cheatsheet
+
+[Markdown Cheatsheet](https://github.com/adam-p/markdown-here/wiki/Markdown-Cheatsheet "Wiki @ GitHub")
+
+# README HyperLink
+
+README ([MD](__PATH__/README.md)|[HTML](__PATH__/README.html)) 
+
+# Bookmark
+
+- Target
+<a name="foo"></a>
+
+- Reference
+[Foo](#foo)
+
+-->
+ 
+    </main>
+
+    <script src="https://sempernow.github.io/refpages/sa/js/base.js"></script>
+    <script>
+        ;(function(o, undefined){
+            'use strict'
+            window.addEventListener('load', () => {
+                ;(() => {})//()
+                ;(() => {})//()
+                ;(() => { // FOO LAB
+                    const log = o.log('foo')
+                        ,main = o.css('MAIN')
+                    log('foo')
+                    o.toDOM(main, '<h1>TEST</h1>')
+                })//()
+            })
+        })( (typeof window !== 'undefined') 
+            && (window[__APP__] = window[__APP__] || {})
+                || (typeof global !== 'undefined') 
+                    && (global[__APP__] = global[__APP__] || {})
+        );
+    </script>
+</body>
+</html>

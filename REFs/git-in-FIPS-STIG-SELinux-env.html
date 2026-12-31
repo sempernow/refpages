@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <title>git-in-FIPS-STIG-SELinux-env</title>
+    <link rel="icon" href="https://sempernow.github.io/refpages/sa/favicon.png">
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/normalize.css">
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/main.css">
+    <!--
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/dev.css">
+    -->
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/hljs.github.min.css">
+    <style>
+
+    </style>
+    <script src="https://sempernow.github.io/refpages/sa/js/hl.min.js"></script>
+    <script>hljs.highlightAll()</script>
+</head>
+<body>
+    <main>
+        <h1>Fix Git CLI Failures in Restrictive Environments</h1>
+
+<h2>TL;DR</h2>
+
+<p>The 80% (non-sudo) solution</p>
+
+<pre><code class="language-bash"># Override the restrictive umask at internal objects
+git config core.sharedRepository group
+# Ignore mode-only changes
+git config core.fileMode false
+# Mark the repo folder as safe
+git config --global --add safe.directory /path/to/repo
+</code></pre>
+
+<h2>Full How To</h2>
+
+<p>Resolving this requires addressing three distinct layers that commonly trigger failures in hardened RHEL/FIPS/SELinux environments: restrictive <code>umask</code>/permissions (<code>0700</code>/<code>0600</code>), Git's ownership security checks, and SELinux file contexts.</p>
+
+<h3>1. Fix File &amp; Folder Mode Restrictions (0700 / 0600)</h3>
+
+<p>Hardened environments (like DISA STIG or CIS benchmarks often paired with FIPS) set a default <code>umask 0077</code>, forcing new directories to <code>0700</code> and files to <code>0600</code>. If multiple users, CI/CD runners, or service accounts interact with the repo, Git fails because <code>group</code>/<code>other</code> bits are stripped.</p>
+
+<ul>
+<li><p>Configure Git's <code>sharedRepository</code> setting. Run this inside the repository to <strong>force Git to override the restrictive umask</strong> for its internal <code>.git</code> objects and <code>refs</code>:</p>
+
+<pre><code class="language-bash">git config core.sharedRepository group
+</code></pre>
+
+<ul>
+<li>Or use <code>'0660'</code> / <code>'0640'</code> for explicit octal permissions</li>
+</ul></li>
+
+<li><p><strong>Ignore mode-only changes</strong> in Git (if forced by external hardening scripts). If a compliance daemon periodically resets working tree files back to <code>0600</code>/<code>0700</code>, <em>prevent Git from flagging every file as modified</em>:</p>
+
+<pre><code class="language-bash">git config core.fileMode false
+</code></pre></li>
+
+<li><p>Given elevated privileges, <strong>Set the setgid bit</strong> and default ACLs on the project folder. Ensure any new files or subdirectories created in the working tree inherit the group ownership and proper permissions rather than defaulting to <code>0700</code>/<code>0600</code>:</p>
+
+<pre><code class="language-bash">grp='team-dev'
+repo=/path/to/repo
+sudo chgrp -R $grp $repo
+sudo chmod -R g+rwX $repo
+sudo find $repo -type d -exec chmod g+s {} +
+sudo setfacl -R -m d:g:$grp:rwX $repo
+</code></pre>
+
+<h3>2. Bypass Git's &quot;Dubious Ownership&quot; Check</h3></li>
+</ul>
+
+<p>When directories are locked down to <code>0700</code> or owned by a specific service/root account,
+Git (&gt;= 2.35.2) blocks commands if the executing user's UID does not strictly match the folder owner.</p>
+
+<ul>
+<li><p><em>Mark the repository as safe</em> for the user or service account running the Git commands:</p>
+
+<pre><code class="language-bash">git config --global --add safe.directory /path/to/repo
+</code></pre>
+
+<ul>
+<li>If running as a system service without a <code>$HOME</code> directory,
+add it to <code>/etc/gitconfig</code> using <code>--system</code> instead of <code>--global</code>.</li>
+</ul></li>
+</ul>
+
+<h3>3. Fix SELinux Context Denials</h3>
+
+<p>Even with valid POSIX permissions (<code>0700</code>/<code>0600</code> owned by the right user),
+SELinux in Enforcing mode will block Git if a daemon
+(like Apache, Nginx, GitLab, or a Jenkins/systemd runner)
+tries to access a repository placed in a non-standard directory.
+If given elevated privileges:</p>
+
+<ul>
+<li><p>Check for AVC denials to confirm SELinux is blocking the operation:</p>
+
+<pre><code class="language-bash">sudo ausearch -m avc -ts recent
+</code></pre></li>
+
+<li><p>Apply the appropriate SELinux file context to the project directory,
+e.g., <code>git_sys_content_t</code> or <code>httpd_sys_rw_content_t</code>
+depending on what process runs Git:</p>
+
+<pre><code class="language-bash">sudo semanage fcontext -a -t git_sys_content_t &quot;/path/to/repo(/.*)?&quot;
+sudo restorecon -RFv /path/to/repo
+</code></pre></li>
+
+<li><p>Generate a targeted policy module if a custom service still gets blocked:</p>
+
+<pre><code class="language-bash">sudo ausearch -c 'git' --raw | audit2allow -M local_git_fix
+sudo semodule -i local_git_fix.pp
+</code></pre></li>
+</ul>
+
+<h3>4. Note on FIPS Mode</h3>
+
+<p>FIPS mode itself does not restrict file permissions (<code>0700</code>/<code>0600</code>), nor does it block Git's internal SHA-1 object hashing (modern Git separates object hashing from cryptographic signing). However, FIPS will cause <code>git clone</code>, <code>fetch</code>, or <code>push</code> to fail if:</p>
+
+<ul>
+<li>You use SSH keys generated with non-FIPS algorithms (e.g., Ed25519 or weak RSA &lt; 2048 bits). Switch to ECDSA (P-256/P-384) or RSA 2048/4096.</li>
+<li>Your remote HTTPS endpoint negotiates weak TLS ciphers.</li>
+</ul>
+
+<hr>
+
+<!-- 
+
+… ⋮ ︙ - ● – — ™ ® © ± ° ¹ ² ³ ¼ ½ ¾ ÷ × ₽ € ¥ £ ¢ ¤ ♻ ⚐ ⚑ ✪ ❤  \ufe0f
+☢ ☣ ☠ ¦ ¶ § † ‡ ß µ Ø ƒ Δ ☡ ☈ ☧ ☩ ✚ ☨ ☦ ☓ ♰ ♱ ✖  ☘  웃 𝐀𝐏𝐏 🡸 🡺 ➔
+ℹ️ ⚠️ ✅ ⌛ 🚀 🚧 🛠️ 🔧 🔍 🧪 👈 ⚡ ❌ 💡 🔒 📊 📈 🧩 📦 🥇 ✨️ 🔚
+
+# Markdown Cheatsheet
+
+[Markdown Cheatsheet](https://github.com/adam-p/markdown-here/wiki/Markdown-Cheatsheet "Wiki @ GitHub")
+
+# README HyperLink
+
+README ([MD](__PATH__/README.md)|[HTML](__PATH__/README.html)) 
+
+# Bookmark
+
+- Target
+<a name="foo"></a>
+
+- Reference
+[Foo](#foo)
+
+-->
+ 
+    </main>
+
+    <script src="https://sempernow.github.io/refpages/sa/js/base.js"></script>
+    <script>
+        ;(function(o, undefined){
+            'use strict'
+            window.addEventListener('load', () => {
+                ;(() => {})//()
+                ;(() => {})//()
+                ;(() => { // FOO LAB
+                    const log = o.log('foo')
+                        ,main = o.css('MAIN')
+                    log('foo')
+                    o.toDOM(main, '<h1>TEST</h1>')
+                })//()
+            })
+        })( (typeof window !== 'undefined') 
+            && (window[__APP__] = window[__APP__] || {})
+                || (typeof global !== 'undefined') 
+                    && (global[__APP__] = global[__APP__] || {})
+        );
+    </script>
+</body>
+</html>

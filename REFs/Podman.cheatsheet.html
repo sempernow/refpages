@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <title>Podman.cheatsheet</title>
+    <link rel="icon" href="https://sempernow.github.io/refpages/sa/favicon.png">
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/normalize.css">
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/main.css">
+    <!--
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/dev.css">
+    -->
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/hljs.github.min.css">
+    <style>
+
+    </style>
+    <script src="https://sempernow.github.io/refpages/sa/js/hl.min.js"></script>
+    <script>hljs.highlightAll()</script>
+</head>
+<body>
+    <main>
+        <h1>Podman Cheatsheet</h1>
+
+<p>This cheat sheet covers the commands used for working with Podman, a popular tool for managing containers. Podman commands are mostly compatible with Docker. As stated on the Podman landing page, &quot;Podman is a daemonless, open source, Linux native tool designed to make it easy to find, run, build, share and deploy applications using Open Containers Initiative (OCI) Containers and Container Images.&quot;</p>
+
+<h2>Image repositories</h2>
+
+<pre><code class="language-bash"># List all local images
+podman images
+# Remove (forced) a local image from the local cache
+podman rmi -f &lt;image&gt;:&lt;tag&gt;
+# Pushes a container image to a remote registry
+podman push &lt;registry_url&gt;/&lt;username&gt;/&lt;image&gt;:&lt;tag&gt;
+# Create a local container image with name and tag
+podman build -t &lt;registry_url&gt;/&lt;username&gt;/&lt;image&gt;:&lt;tag&gt; .
+
+# Display historical information about a container image stored on the local machine
+podman history [options] &lt;registry_url&gt;/&lt;username&gt;/&lt;image&gt;:&lt;tag&gt;
+
+# Log a user into a remote container image registry
+podman login [options] &lt;registry_url&gt;
+# Log a user out of a remote container image registry
+podman logout [options] &lt;registry_url&gt;
+
+# Pulls an image from a remote registry
+podman pull [options] &lt;remote_registry_url&gt;/&lt;username&gt;/&lt;image&gt;:&lt;tag&gt;
+
+# Searches the container image registries defined in /etc/containers/registries.conf
+podman search [options] &lt;search_string&gt;
+# Example of /etc/containers/registries.conf
+[registries.search]
+registries = [&quot;quay.io&quot;, &quot;registry.fedoraproject.org&quot;, &quot;registry.access.redhat.com&quot;, &quot;registry.centos.org&quot;, &quot;docker.io&quot;]
+</code></pre>
+
+<h2>Building images</h2>
+
+<pre><code class="language-bash"># Create a container image using the default Dockerfile in the local directory
+podman build [options] &lt;image&gt;:&lt;tag&gt; .
+# create a container image using a file named Dockerfile
+podman build [options] &lt;image&gt;:&lt;tag&gt; -f &lt;Dockerfile&gt;
+
+# Create a new tag for an existing container image in the local repository
+podman tag &lt;image_uuid&gt; &lt;image&gt;:&lt;new_tag&gt;
+podman tag &lt;image&gt;:&lt;tag&gt; &lt;image&gt;:&lt;new_tag&gt;
+</code></pre>
+
+<h2>Containers</h2>
+
+<pre><code class="language-bash"># Run a container based on a given &lt;image&gt;:&lt;tag&gt; pair
+podman run &lt;image&gt;:&lt;tag&gt;
+# Run a container in the background based on a given &lt;image&gt;:&lt;tag&gt; pair
+podman run -d &lt;image&gt;:&lt;tag&gt;
+# Run a container with a custom name
+podman run -d --name &lt;container_name&gt; &lt;image&gt;:&lt;tag&gt;
+# Run a container with a terminal and command prompt
+podman run -it &lt;image&gt;:&lt;tag&gt;
+# Run a container that is removed after it exits
+podman run --rm &lt;image&gt;:&lt;tag&gt;
+# Execute a command after running a container
+podman run &lt;image&gt;:&lt;tag&gt; &lt;command&gt;
+
+# List running containers on the local machine
+podman ps -a
+</code></pre>
+
+<blockquote>
+<p>Note: If the image exists on the local machine, that image will be used. Otherwise, <code>podman run</code> attempts to get the container image from the remote repository specified in the command.</p>
+</blockquote>
+
+<pre><code class="language-bash"># Gracefully stop a container from running
+podman stop [options] &lt;container&gt;
+
+# Creates a container from a container image but does not start it
+podman create [options] &lt;/repo/image:tag&gt;
+
+# Restart an existing container
+podman restart [options] &lt;container&gt;
+
+# Remove a container from the host computer
+podman rm [options] &lt;container&gt;
+
+# Wait for the specified container to meet a condition (default is stopped)
+podman wait [options] &lt;container&gt;
+
+# Display a live stream of a container’s resource usage
+podman stats [options] &lt;container&gt;
+</code></pre>
+
+<blockquote>
+<p>Note: The command <code>podman stats</code> must be executed as <code>sudo</code> and shows only containers running with root privileges.</p>
+</blockquote>
+
+<pre><code class="language-bash"># Return metadata describing a running container
+podman inspect [options] &lt;container&gt;
+</code></pre>
+
+<h2>Container processes and resources</h2>
+
+<pre><code class="language-bash"># List the containers on the local system
+podman ps [options]
+
+# Create a new container image based on the current state of a running container
+podman commit [options] &lt;container&gt; &lt;new_image&gt;:&lt;tag&gt;
+
+# Attach to a running container and views its output or controls it
+podman attach [options] &lt;container&gt;
+</code></pre>
+
+<blockquote>
+<p>Note: Use the key sequence <code>Ctrl+p</code> <code>Ctrl+q</code> to detach from the container while leaving it running.</p>
+</blockquote>
+
+<pre><code class="language-bash"># Execute a command in a running container
+podman exec &lt;container&gt; &lt;command&gt;
+
+# Display the running processes of a container
+podman top &lt;container&gt;
+
+# Display the logs of a container
+podman logs [options] &lt;container&gt;
+# Display the logs of a container with timestamps
+podman logs -t &lt;container&gt;
+
+# Pause all the processes in a specified container or all containers
+podman pause [options] &lt;container&gt;
+# Unpause all the processes in a specified container or all containers
+podman unpause [options] &lt;container&gt;
+
+# List the port mappings from a container to localhost
+podman port [options] &lt;container&gt;
+</code></pre>
+
+<h2>Container filesystems</h2>
+
+<pre><code class="language-bash"># Display all the changes caused by a container to the filesystem
+podman diff [options] &lt;container&gt;
+
+# Mount and report the location of a container’s filesystem on the host computer
+podman mount [options] &lt;container&gt;
+# Unmounts a container’s root filesystem
+podman umount [options] &lt;container&gt;
+# Export a container’s filesystem to a tar file
+podman export -o &lt;output_filename&gt; &lt;container&gt;
+# Import a tar file and saves it as a filesystem image
+podman import &lt;tar_filename&gt;
+</code></pre>
+
+<h2>Miscellaneous</h2>
+
+<pre><code class="language-bash"># Report information about the installed version of Podman
+podman version
+# Display information about the Podman instance installed on the localhost
+podman info
+podman info | more -10
+</code></pre>
+ 
+    </main>
+
+    <script src="https://sempernow.github.io/refpages/sa/js/base.js"></script>
+    <script>
+        ;(function(o, undefined){
+            'use strict'
+            window.addEventListener('load', () => {
+                ;(() => {})//()
+                ;(() => {})//()
+                ;(() => { // FOO LAB
+                    const log = o.log('foo')
+                        ,main = o.css('MAIN')
+                    log('foo')
+                    o.toDOM(main, '<h1>TEST</h1>')
+                })//()
+            })
+        })( (typeof window !== 'undefined') 
+            && (window[__APP__] = window[__APP__] || {})
+                || (typeof global !== 'undefined') 
+                    && (global[__APP__] = global[__APP__] || {})
+        );
+    </script>
+</body>
+</html>

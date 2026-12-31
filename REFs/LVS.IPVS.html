@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <title>LVS.IPVS</title>
+    <link rel="icon" href="https://sempernow.github.io/refpages/sa/favicon.png">
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/normalize.css">
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/main.css">
+    <!--
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/dev.css">
+    -->
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/hljs.github.min.css">
+    <style>
+
+    </style>
+    <script src="https://sempernow.github.io/refpages/sa/js/hl.min.js"></script>
+    <script>hljs.highlightAll()</script>
+</head>
+<body>
+    <main>
+        <h1><a href="https://en.wikipedia.org/wiki/Linux_Virtual_Server"><strong>L</strong>inux <strong>V</strong>irtual <strong>S</strong>erver</a> (LVS) / <a href="https://en.wikipedia.org/wiki/IP_Virtual_Server"><strong>IP</strong> <strong>V</strong>irtual <strong>S</strong>erver</a> (IPVS)</h1>
+
+<p>Linux Virtual Server (LVS) is a high-performance load balancer, not a caching proxy server like Squid. Its role is to efficiently distribute network requests, while tools like Nginx and Squid focus on application-level features such as caching and content filtering.</p>
+
+<p>To clarify how LVS fits into this ecosystem, here is a comparison of its role relative to other common tools:</p>
+
+<table>
+<thead>
+<tr>
+<th align="left">Feature</th>
+<th align="left"><strong>Linux Virtual Server (LVS)</strong></th>
+<th align="left"><strong>Nginx (as a reverse proxy)</strong></th>
+<th align="left"><strong>Squid Proxy Server</strong></th>
+<th align="left"><strong>HAProxy</strong></th>
+</tr>
+</thead>
+
+<tbody>
+<tr>
+<td align="left"><strong>Primary Role</strong></td>
+<td align="left">Transport Layer (Layer 4) load balancer</td>
+<td align="left">Web/Application Layer (Layer 7) proxy &amp; load balancer</td>
+<td align="left"><strong>Forward &amp; caching proxy</strong></td>
+<td align="left">Transport &amp; Application Layer load balancer</td>
+</tr>
+
+<tr>
+<td align="left"><strong>Key Strength</strong></td>
+<td align="left">Raw throughput &amp; connection handling</td>
+<td align="left">Versatility (load balancing, caching, SSL termination)</td>
+<td align="left"><strong>Web content caching &amp; access control</strong></td>
+<td align="left">Advanced Layer 7 logic &amp; health checks</td>
+</tr>
+
+<tr>
+<td align="left"><strong>Typical Use Case</strong></td>
+<td align="left">Distributing millions of connections to a server farm</td>
+<td align="left">Acting as a front-end for web applications, handling HTTP/HTTPS tasks</td>
+<td align="left"><strong>Caching web content to save bandwidth &amp; speed up access</strong></td>
+<td align="left">Complex load balancing for web apps and microservices</td>
+</tr>
+
+<tr>
+<td align="left"><strong>Performance Focus</strong></td>
+<td align="left">Kernel-level efficiency, minimal latency</td>
+<td align="left">Efficient HTTP handling with some caching</td>
+<td align="left"><strong>Optimizing cache hits to reduce external traffic</strong></td>
+<td align="left">High-performance for application-aware routing</td>
+</tr>
+</tbody>
+</table>
+
+<h3>🚀 Understanding LVS Performance and Usability</h3>
+
+<p>LVS performs exceptionally well in specific areas but has limitations in others.</p>
+
+<ul>
+<li><strong>Performance</strong>: It operates at the kernel level (via the IPVS module), making it extremely efficient for distributing TCP/UDP traffic with minimal overhead. This makes it ideal for handling millions of concurrent connections. A performance evaluation found LVS to be a &quot;viable alternative&quot; to commercial hardware load balancers, offering nearly twice the cost-effectiveness in terms of price/performance.</li>
+<li><strong>Usability</strong>: Its main limitation is that it functions primarily at Layer 4. It routes packets based on IP addresses and ports, not on the content of HTTP requests (Layer 7). This means it lacks built-in features for tasks like SSL termination, URL-based routing, or content caching. Configuring and maintaining a high-availability LVS cluster also requires deeper system administration knowledge compared to more application-focused tools.</li>
+</ul>
+
+<h3>🛠️ How to Choose the Right Tool</h3>
+
+<p>Your choice depends entirely on your needs:</p>
+
+<ul>
+<li>Choose <strong>LVS</strong> if you need to distribute an <strong>extremely high volume of basic network connections</strong> (e.g., for a large web server, database, or gaming server farm) and are prepared to manage kernel-level configuration.</li>
+<li>Choose <strong>Nginx</strong> or <strong>HAProxy</strong> if you need an intelligent <strong>application-layer (Layer 7) proxy</strong>. They are better suited for routing based on URLs, managing HTTP headers, terminating SSL, and serving as a single entry point for modern web applications or microservices.</li>
+<li>Choose <strong>Squid</strong> if your primary goal is to <strong>cache web content, filter user access, or anonymize traffic</strong> on a corporate network, rather than just balancing load.</li>
+</ul>
+
+<h3>🔄 Typical Deployment Architecture</h3>
+
+<p>In practice, these tools are often used together. A common high-performance, scalable architecture uses LVS as the first point of contact to distribute traffic across multiple Nginx or HAProxy servers. These proxies then handle the Layer 7 logic (SSL, routing) before forwarding requests to the final application servers.</p>
+
+<pre><code class="language-mermaid">graph TD
+    A[Client Requests] --&gt; B[LVS L4];
+    B --&gt; C[Nginx L7];
+    B --&gt; D[Nginx L7];
+    C --&gt; E[App Server Pool];
+    D --&gt; E;
+</code></pre>
+
+<p>This setup combines LVS's raw connection-handling power with the flexibility of application-layer proxies.</p>
+
+<p>In summary, Linux Virtual Server is a specialist tool for high-throughput, low-latency load balancing at the network level. For most proxy-related tasks like caching, content filtering, and intelligent HTTP routing, application-layer proxies like Nginx, HAProxy, or Squid are more suitable and easier to manage.</p>
+
+<p>I hope this clarifies the role of LVS. If you can share more about the specific performance or traffic challenges you're aiming to solve, I may be able to offer more targeted guidance.</p>
+
+<h2>Q:</h2>
+
+<p>We currently use HAProxy and Keepalived as the edge to the upstream Kubernetes cluster, with HAProxy operating in TCP mode, effectively creating an HA external load balancer for the cluster that handles node-level failover. Is LVS a viable replacement?</p>
+
+<h2>A:</h2>
+
+<p><strong>Yes, LVS can be a viable and potentially higher-performance replacement for your HAProxy (TCP mode) + Keepalived setup</strong>, as it directly replicates their core function. Your current stack uses Keepalived to manage a Virtual IP (VIP) for high availability and HAProxy in TCP mode for Layer 4 load balancing. LVS with <code>keepalived</code> (the same software) does precisely this in a more integrated, kernel-native way.</p>
+
+<p>Here’s a detailed breakdown of what you gain and lose by switching:</p>
+
+<h3>🔄 Direct Comparison: LVS vs. Your HAProxy (TCP) Setup</h3>
+
+<table>
+<thead>
+<tr>
+<th align="left">Aspect</th>
+<th align="left"><strong>Your Current Setup: HAProxy (TCP mode) + Keepalived</strong></th>
+<th align="left"><strong>Potential Replacement: LVS + Keepalived</strong></th>
+</tr>
+</thead>
+
+<tbody>
+<tr>
+<td align="left"><strong>Core Function</strong></td>
+<td align="left">User-space TCP load balancer managed by a high-availability daemon.</td>
+<td align="left">Kernel-space (<strong>IPVS</strong>) TCP/UDP load balancer managed by the same high-availability daemon.</td>
+</tr>
+
+<tr>
+<td align="left"><strong>Performance Profile</strong></td>
+<td align="left">Very good, efficient user-space proxy.</td>
+<td align="left"><strong>Excellent, lower latency, higher throughput</strong> due to kernel integration and direct routing modes.</td>
+</tr>
+
+<tr>
+<td align="left"><strong>Architecture</strong></td>
+<td align="left">Proxy model: connections terminate at HAProxy, which opens new ones to backends.</td>
+<td align="left"><strong>Direct Routing (DR) mode</strong>: packets are forwarded, <strong>backend servers reply directly to client</strong>. More efficient.</td>
+</tr>
+
+<tr>
+<td align="left"><strong>Operation Layer</strong></td>
+<td align="left">Transport Layer (Layer 4).</td>
+<td align="left">Transport Layer (Layer 4).</td>
+</tr>
+
+<tr>
+<td align="left"><strong>High Availability</strong></td>
+<td align="left">Provided by Keepalived (VRRP).</td>
+<td align="left"><strong>Identical</strong>: Provided by Keepalived (VRRP).</td>
+</tr>
+
+<tr>
+<td align="left"><strong>SSL/TLS Handling</strong></td>
+<td align="left"><strong>Can terminate TLS</strong> (if configured in TCP mode with SSL bindings).</td>
+<td align="left"><strong>Cannot process TLS</strong>. SSL termination must happen downstream (e.g., in your Ingress controllers).</td>
+</tr>
+
+<tr>
+<td align="left"><strong>Advanced Features</strong></td>
+<td align="left">Rich stats, flexible ACLs, optional HTTP-mode logic.</td>
+<td align="left">Focused purely on load balancing; stats and logic are more basic.</td>
+</tr>
+</tbody>
+</table>
+
+<h3>✅ Advantages of Switching to LVS</h3>
+
+<ol>
+<li><strong>Higher Performance &amp; Lower Latency</strong>: As a kernel module (IPVS), LVS has less overhead than a user-space daemon. In <strong>Direct Routing (DR) mode</strong>, the load balancer forwards packets without terminating connections, allowing backend servers to reply directly to the client. This eliminates the load balancer as a bottleneck for return traffic, dramatically increasing capacity.</li>
+<li><strong>Architectural Simplicity</strong>: You replace two cooperating daemons (HAProxy <em>and</em> Keepalived for VIP management) with a more unified model where <code>keepalived</code> directly configures the kernel's IPVS tables.</li>
+</ol>
+
+<h3>⚠️ Critical Considerations &amp; Trade-offs</h3>
+
+<ol>
+<li><strong>Loss of SSL Termination at the Edge</strong>: This is the most significant trade-off. If you rely on HAProxy to <strong>terminate TLS/HTTPS</strong> before traffic reaches Kubernetes, LVS cannot do this. You must move SSL termination into your cluster (e.g., to your Ingress controllers like NGINX Ingress or Traefik).</li>
+<li><strong>More Complex Backend Network Setup</strong>: Direct Routing (DR) mode requires that all your Kubernetes node servers share the same Virtual IP (VIP) as the LVS director. This requires careful loopback interface configuration (<code>ip addr add</code>) on each node, which adds deployment complexity compared to the standard proxy model.</li>
+<li><strong>Loss of Application-Layer Features</strong>: You lose HAProxy's rich logging, detailed metrics, and any potential for HTTP-based ACLs or routing. Monitoring becomes about connection counts and packet rates rather than HTTP status codes.</li>
+</ol>
+
+<h3>🛠️ Recommended Path Forward</h3>
+
+<p><strong>The choice depends heavily on one factor: where you terminate SSL/TLS.</strong></p>
+
+<ul>
+<li><strong>If you already terminate SSL inside Kubernetes</strong> (at the Ingress controller), then switching to LVS in DR mode is a <strong>strong performance and efficiency upgrade</strong>. Your architecture is already prepared.</li>
+<li><strong>If you rely on your edge HAProxy to terminate SSL</strong>, switching to LVS would require a significant architectural change. In this case, the performance gain may not justify the operational overhaul.</li>
+</ul>
+
+<p><strong>Before deciding, you can validate performance claims</strong> by testing in a non-production environment. A simple two-tier test setup (LVS director -&gt; backend pods) can provide concrete latency and throughput data for your specific traffic patterns.</p>
+
+<p><strong>Would you be able to clarify where SSL termination happens in your current setup?</strong> This is the key factor that determines the feasibility and value of replacing HAProxy with LVS.</p>
+
+<hr>
+
+<h2>Q:</h2>
+
+<p>HAProxy proxies both control and dataplane in TCP mode (TLS-passthrough) with PROXY protocol on the data plane. Connectivity to Ingress is by the &quot;self-provisioned edge device&quot; method of ingress-nginx for &quot;baremetal&quot; (on-prem) deployments, which is at NodePorts on each node. Keepalived in VRRP mode manages the vIP binding to the MASTER node.</p>
+
+<h2>A:</h2>
+
+<p>Your detailed architecture clarifies that <strong>LVS is not just viable, but a near-perfect and high-performance replacement for your current setup.</strong></p>
+
+<p>You are using HAProxy in a pure Layer 4, TLS-passthrough mode with PROXY protocol. This is <em>exactly</em> the type of traffic pattern LVS and its IPVS kernel module are designed to handle most efficiently.</p>
+
+<h3>✅ How LVS Maps to Your Current Architecture</h3>
+
+<table>
+<thead>
+<tr>
+<th align="left">Your Current Component</th>
+<th align="left">LVS Equivalent &amp; Analysis</th>
+</tr>
+</thead>
+
+<tbody>
+<tr>
+<td align="left"><strong>HAProxy (TCP Mode)</strong></td>
+<td align="left"><strong>IPVS (LVS Kernel Module)</strong>. Both perform stateless Layer 4 load balancing.</td>
+</tr>
+
+<tr>
+<td align="left"><strong>TLS Passthrough</strong></td>
+<td align="left"><strong>Fully Supported</strong>. LVS forwards encrypted TLS packets unchanged, just like HAProxy.</td>
+</tr>
+
+<tr>
+<td align="left"><strong>PROXY Protocol</strong></td>
+<td align="left"><strong>Natively Supported</strong>. The IPVS <code>ip_vs_ftp</code> module and standard configurations handle PROXY protocol v1/v2 for preserving client IPs when forwarding to your ingress-nginx NodePorts.</td>
+</tr>
+
+<tr>
+<td align="left"><strong>Keepalived (VRRP)</strong></td>
+<td align="left"><strong>Identical</strong>. You would use the same <code>keepalived</code> daemon to manage the VIP and failover. The configuration simply changes from managing HAProxy to managing IPVS rules.</td>
+</tr>
+
+<tr>
+<td align="left"><strong>Upstream to NodePorts</strong></td>
+<td align="left"><strong>Identical</strong>. LVS would balance traffic across the same pool of Kubernetes node IPs and their NodePorts.</td>
+</tr>
+</tbody>
+</table>
+
+<h3>🚀 The Key Advantage: Performance &amp; Efficiency with Direct Routing</h3>
+
+<p>The most compelling reason to switch is the ability to use <strong>LVS in Direct Routing (DR) mode</strong>. Here's why it's superior to your HAProxy proxy mode:</p>
+
+<ul>
+<li><p><strong>Your Current Flow (HAProxy Proxy Mode)</strong>:</p>
+
+<ol>
+<li>Client connects to the VIP on HAProxy.</li>
+<li>HAProxy terminates the TCP connection.</li>
+<li>HAProxy opens a new TCP connection to a backend Kubernetes node (NodePort).</li>
+<li>All data passes through HAProxy twice (inbound and outbound), making it a bottleneck for throughput and latency.</li>
+</ol></li>
+
+<li><p><strong>Proposed Flow (LVS Direct Routing Mode)</strong>:</p>
+
+<ol>
+<li>Client connects to the VIP on the LVS director.</li>
+<li>LVS <em>rewrites the destination MAC address</em> of the incoming packet to a chosen backend node and forwards it <strong>without terminating the TCP connection</strong>.</li>
+<li>The backend node (with the VIP configured on a loopback interface) receives the packet, processes it, and <strong>sends the response directly back to the client</strong>.</li>
+
+<li><p>The LVS director handles <strong>only inbound</strong> traffic. The return traffic bypasses it entirely, massively increasing scalability and reducing latency.</p>
+
+<pre><code class="language-mermaid">flowchart LR
+subgraph C[Clients]
+C1
+C2
+end
+
+subgraph L[LVS Director Layer]
+VIP[Virtual IP&lt;br/&gt;Managed by Keepalived]
+end
+
+subgraph K[Kubernetes Node Layer]
+N1[Node 1&lt;br/&gt;Loopback: VIP]
+N2[Node 2&lt;br/&gt;Loopback: VIP]
+N3[Node 3&lt;br/&gt;Loopback: VIP]
+end
+
+subgraph P[Pod Network]
+Ingress[Ingress-NGINX Pods]
+end
+
+C -- &quot;1. Request to VIP&quot; --&gt; VIP
+VIP -- &quot;2. Forwarded Packet&lt;br/&gt;(MAC rewrite, DR mode)&quot; --&gt; N2
+N2 -- &quot;3. Route to Pod&quot; --&gt; Ingress
+Ingress -- &quot;4. Response&quot; --&gt; C2
+
+style VIP stroke-width:2px,stroke:#000
+linkStyle 0,1 stroke:#000,stroke-width:1px;
+linkStyle 2 stroke:#FF6B6B,stroke-width:2px;
+linkStyle 3 stroke:#FF6B6B,stroke-width:2px;
+</code></pre></li>
+</ol></li>
+</ul>
+
+<h3>📋 Migration Checklist &amp; Key Considerations</h3>
+
+<p>Switching is conceptually straightforward but requires careful network configuration:</p>
+
+<ol>
+<li><strong>Backend Node Configuration (Most Critical)</strong>: Each Kubernetes node must have the LVS Virtual IP configured on a loopback interface (e.g., <code>lo:1</code>). This is done with a command like <code>ip addr add &lt;VIP&gt;/32 dev lo label lo:1</code>. You must also configure the nodes to <strong>ignore ARP requests</strong> for the VIP on their physical interfaces (using <code>arp_ignore</code> and <code>arp_announce</code> sysctls). This is typically handled by a DaemonSet in Kubernetes deployments.</li>
+<li><strong>Health Checks</strong>: Ensure your <code>keepalived</code> configuration uses effective health checks (like TCP check to the NodePort) to remove unhealthy nodes from the IPVS pool.</li>
+<li><strong>PROXY Protocol Configuration</strong>: When defining your IPVS real servers (the backend nodes), you must ensure the service is configured to forward the PROXY protocol header. This is often a flag in the <code>keepalived</code> config for the virtual server.</li>
+</ol>
+
+<h3>⚖️ Final Recommendation</h3>
+
+<p><strong>For your specific on-prem, TLS-passthrough, NodePort-based architecture, replacing HAProxy+Keepalived with LVS+Keepalived is a strong technical upgrade.</strong></p>
+
+<p><strong>You should consider making the switch if:</strong></p>
+
+<ul>
+<li>You are experiencing performance bottlenecks or latency at the edge load balancer.</li>
+<li>You anticipate significant growth in traffic volume.</li>
+<li>You have the operational capability to manage the initial backend node network configuration (which can be automated with a DaemonSet).</li>
+</ul>
+
+<p><strong>Your current setup is perfectly fine and simpler to manage if:</strong></p>
+
+<ul>
+<li>Your performance is satisfactory and growth is stable.</li>
+<li>You have minimal operational bandwidth for changes.</li>
+</ul>
+
+<p><strong>Next Steps:</strong> To proceed, you would:</p>
+
+<ol>
+<li>Develop an automation (Ansible playbook, DaemonSet) to configure the <code>arp_ignore/arp_announce</code> sysctls and the loopback VIP on your Kubernetes nodes.</li>
+<li>Write the new <code>keepalived.conf</code> that defines the IPVS virtual server and real server pool.</li>
+<li>Test failover and performance in a staging environment that mirrors your network topology.</li>
+</ol>
+
+<p>Would you like a sample <code>keepalived.conf</code> configuration snippet for an IPVS setup that mirrors your current HAProxy service?</p>
+
+<hr>
+
+<!-- 
+
+… ⋮ ︙ • ● – — ™ ® © ± ° ¹ ² ³ ¼ ½ ¾ ÷ × ₽ € ¥ £ ¢ ¤ ♻ ⚐ ⚑ ✪ ❤  \ufe0f
+☢ ☣ ☠ ¦ ¶ § † ‡ ß µ Ø ƒ Δ ☡ ☈ ☧ ☩ ✚ ☨ ☦ ☓ ♰ ♱ ✖  ☘  웃 𝐀𝐏𝐏 🡸 🡺 ➔
+ℹ️ ⚠️ ✅ ⌛ 🚀 🚧 🛠️ 🔧 🔍 🧪 👈 ⚡ ❌ 💡 🔒 📊 📈 🧩 📦 🥇 ✨️ 🔚
+
+# Markdown Cheatsheet
+
+[Markdown Cheatsheet](https://github.com/adam-p/markdown-here/wiki/Markdown-Cheatsheet "Wiki @ GitHub")
+
+# README HyperLink
+
+README ([MD](__PATH__/README.md)|[HTML](__PATH__/README.html)) 
+
+# Bookmark
+
+- Target
+<a name="foo"></a>
+
+- Reference
+[Foo](#foo)
+
+-->
+ 
+    </main>
+
+    <script src="https://sempernow.github.io/refpages/sa/js/base.js"></script>
+    <script>
+        ;(function(o, undefined){
+            'use strict'
+            window.addEventListener('load', () => {
+                ;(() => {})//()
+                ;(() => {})//()
+                ;(() => { // FOO LAB
+                    const log = o.log('foo')
+                        ,main = o.css('MAIN')
+                    log('foo')
+                    o.toDOM(main, '<h1>TEST</h1>')
+                })//()
+            })
+        })( (typeof window !== 'undefined') 
+            && (window[__APP__] = window[__APP__] || {})
+                || (typeof global !== 'undefined') 
+                    && (global[__APP__] = global[__APP__] || {})
+        );
+    </script>
+</body>
+</html>

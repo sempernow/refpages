@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <title>AWS.vs.GCP-Azure</title>
+    <link rel="icon" href="https://sempernow.github.io/refpages/sa/favicon.png">
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/normalize.css">
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/main.css">
+    <!--
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/dev.css">
+    -->
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/hljs.github.min.css">
+    <style>
+
+    </style>
+    <script src="https://sempernow.github.io/refpages/sa/js/hl.min.js"></script>
+    <script>hljs.highlightAll()</script>
+</head>
+<body>
+    <main>
+        <h1>Transferrability of AWS Solutions Architect Knowledge</h1>
+
+<p>About 80-90%  of your AWS Solutions Architect knowledge is transferrable to Google Cloud Platform (GCP)  or Microsoft Azure. Cloud fundamentals—such as regions, identity management, networking, and scaling—are conceptually identical across all providers. You will only spend time learning new product names and slightly different interface philosophies. [1, 2, 3, 4, 5]</p>
+
+<p>A breakdown of how this knowledge transfers and what you need to unlearn or adapt follows:</p>
+
+<h2>1. Core Concept Mapping</h2>
+
+<p>Your AWS architectural concepts translate almost perfectly, though the naming conventions change. [6]</p>
+
+<table>
+<thead>
+<tr>
+<th>Cloud Concept [7, 8, 9, 10, 11]</th>
+<th>AWS</th>
+<th>Azure Equivalent</th>
+<th>GCP Equivalent</th>
+</tr>
+</thead>
+
+<tbody>
+<tr>
+<td>Compute</td>
+<td>EC2</td>
+<td>Virtual Machines</td>
+<td>Compute Engine</td>
+</tr>
+
+<tr>
+<td>Serverless Compute</td>
+<td>Lambda</td>
+<td>Azure Functions</td>
+<td>Cloud Functions</td>
+</tr>
+
+<tr>
+<td>Object Storage</td>
+<td>S3</td>
+<td>Blob Storage</td>
+<td>Cloud Storage</td>
+</tr>
+
+<tr>
+<td>Block Storage</td>
+<td>EBS</td>
+<td>Managed Disks</td>
+<td>Persistent Disk</td>
+</tr>
+
+<tr>
+<td>Managed Databases</td>
+<td>RDS</td>
+<td>Azure SQL / Database for MySQL</td>
+<td>Cloud SQL / Cloud Spanner</td>
+</tr>
+
+<tr>
+<td>NoSQL Databases</td>
+<td>DynamoDB</td>
+<td>Azure Cosmos DB</td>
+<td>Firestore / Bigtable</td>
+</tr>
+
+<tr>
+<td>Networking</td>
+<td>VPC</td>
+<td>Virtual Network (VNet)</td>
+<td>VPC</td>
+</tr>
+
+<tr>
+<td>Load Balancer</td>
+<td>ALB/NLB</td>
+<td>Application Gateway / Load Balancer</td>
+<td>Cloud Load Balancing</td>
+</tr>
+
+<tr>
+<td>DNS Service</td>
+<td>Route 53</td>
+<td>Azure DNS</td>
+<td>Cloud DNS</td>
+</tr>
+</tbody>
+</table>
+
+<h2>2. Where Your Knowledge is 100% Transferrable</h2>
+
+<ul>
+<li><strong>Architectural Patterns</strong>: High Availability, Multi-AZ design, decoupling microservices, and implementing the Well-Architected Framework remain the same.</li>
+<li><strong>Networking Foundations</strong>: Subnets, route tables, firewalls, and VPN topologies work similarly.</li>
+<li><strong>Security &amp; Compliance</strong>: Concepts like Shared Responsibility, encryption at rest/in transit, and the principle of least privilege apply across all clouds. [12, 13]<br></li>
+</ul>
+
+<h2>3. What You Will Need to Learn</h2>
+
+<p>While the concepts are the same, implementation nuances vary:</p>
+
+<h3>Identity and Access Management (IAM)</h3>
+
+<ul>
+<li><strong>AWS</strong>: Relies heavily on policy-centric, JSON-based structures attached directly to users, groups, or roles.</li>
+<li><strong>Azure</strong>: Heavily integrated with Microsoft Entra ID (formerly Azure AD). Permissions are managed via Role-Based Access Control (RBAC).</li>
+<li><strong>GCP</strong>: Features Project-centric IAM. You assign roles to service accounts at the project or resource level. [14, 15, 16, 17, 18]<br></li>
+</ul>
+
+<h3>Managed Kubernetes (EKS, AKS, GKE)</h3>
+
+<ul>
+<li><strong>GCP</strong>: Leads in this space. Its Kubernetes Engine (GKE) is considered simpler and more fully integrated than AWS or Azure.</li>
+<li><strong>Azure</strong>: Uses Azure Kubernetes Service (AKS), which provides a highly integrated experience if you are already using Microsoft's developer stack (like Azure DevOps). [19, 20, 21]<br></li>
+</ul>
+
+<h3>Deployment Automation</h3>
+
+<ul>
+<li><strong>AWS</strong>: Uses CloudFormation and the CDK.</li>
+<li><strong>Azure</strong>: Employs ARM Templates or Bicep.</li>
+<li><strong>GCP</strong>: Has largely embraced Terraform as the first-class citizen for infrastructure automation, integrating it heavily with deployment documentation <a href="https://docs.cloud.google.com/docs/get-started/aws-azure-gcp-service-comparison">Compare AWS and Azure services to Google Cloud</a>.</li>
+</ul>
+
+<h3>Platform Strengths</h3>
+
+<ul>
+<li><strong>Azure</strong>: Shines in Enterprise integration. If your company relies heavily on Microsoft products, Windows Servers, Active Directory, and Office 365, your architecture will benefit from native, first-party Azure connectors.</li>
+<li><strong>GCP</strong>: Excels in Data Analytics and Machine Learning. Concepts surrounding serverless analytics are practically built around tools like BigQuery, which outperforms similar data-warehouse tools on other clouds. [22, 23, 24, 25]<br></li>
+</ul>
+
+<p>To review the exact service-by-service breakdowns as you transition, reference the <a href="https://learn.microsoft.com/en-us/azure/architecture/aws-professional/compute">Compare AWS and Azure services</a> to Google Cloud guide provided by Google, or check out the Microsoft Learn guide to Compare AWS and Azure compute services.</p>
+
+<p>[1] <a href="https://www.softwareseni.com/comparing-cloud-provider-reliability-aws-azure-and-google-cloud/">https://www.softwareseni.com/comparing-cloud-provider-reliability-aws-azure-and-google-cloud/</a>
+[2] <a href="https://digitalcloud.training/is-azure-easy-to-learn-if-you-know-aws/">https://digitalcloud.training/is-azure-easy-to-learn-if-you-know-aws/</a>
+[3] <a href="https://tutorialsdojo.com/getting-started-in-tech-and-cloud-a-beginners-practical-roadmap/">https://tutorialsdojo.com/getting-started-in-tech-and-cloud-a-beginners-practical-roadmap/</a>
+[4] <a href="https://www.diontraining.com/blogs/news/how-to-become-cloud-engineer">https://www.diontraining.com/blogs/news/how-to-become-cloud-engineer</a>
+[5] <a href="https://www.youtube.com/watch?v=i45VQhlaFsg">https://www.youtube.com/watch?v=i45VQhlaFsg</a>
+[6] <a href="https://www.reddit.com/r/AWSCertifications/comments/yak36m/how_easy_is_it_to_transition_from_azure_to_aws/">https://www.reddit.com/r/AWSCertifications/comments/yak36m/how_easy_is_it_to_transition_from_azure_to_aws/</a>
+[7] <a href="https://www.spiceworks.com/soft-tech/aws-vs-azure/">https://www.spiceworks.com/soft-tech/aws-vs-azure/</a>
+[8] <a href="https://www.ekascloud.com/our-blog/aws-vs-other-cloud-providers--a-comparative-analysis/3378">https://www.ekascloud.com/our-blog/aws-vs-other-cloud-providers--a-comparative-analysis/3378</a>
+[9] <a href="https://squareops.com/blog/gcp-to-aws-migration-service-mapping-cost-timeline-guide/">https://squareops.com/blog/gcp-to-aws-migration-service-mapping-cost-timeline-guide/</a>
+[10] <a href="https://www.knowledgehut.com/blog/cloud-computing/google-cloud-vs-aws-comparison">https://www.knowledgehut.com/blog/cloud-computing/google-cloud-vs-aws-comparison</a>
+[11] <a href="https://hupp.tech/blog/tech/aws-vs-gcp-a-comprehensive-comparison-for-developers/">https://hupp.tech/blog/tech/aws-vs-gcp-a-comprehensive-comparison-for-developers/</a>
+[12] <a href="https://badshah.io/blog/ultimate-guide-to-fail-at-least-privilege-cloud/">https://badshah.io/blog/ultimate-guide-to-fail-at-least-privilege-cloud/</a>
+[13] <a href="https://medium.com/devsecops-ai/a-technical-dive-into-attack-defense-of-aws-ec2-security-f681f43d57b2">https://medium.com/devsecops-ai/a-technical-dive-into-attack-defense-of-aws-ec2-security-f681f43d57b2</a>
+[14] <a href="https://medium.com/@susovan87/decoding-gcp-a-cheat-sheet-for-aws-experts-on-cloud-foundations-governance-6bd724f43d15">https://medium.com/@susovan87/decoding-gcp-a-cheat-sheet-for-aws-experts-on-cloud-foundations-governance-6bd724f43d15</a>
+[15] <a href="https://www.pearsonitcertification.com/articles/article.aspx?p=3128868&amp;seqNum=5">https://www.pearsonitcertification.com/articles/article.aspx?p=3128868&amp;seqNum=5</a>
+[16] <a href="https://www.exam-labs.com/blog/aws-advanced-networking-is-it-worth-the-investment">https://www.exam-labs.com/blog/aws-advanced-networking-is-it-worth-the-investment</a>
+[17] <a href="https://blowstack.com/blog/designing-a-role-based-access-control-(rbac)-strategy-in-aws">https://blowstack.com/blog/designing-a-role-based-access-control-(rbac)-strategy-in-aws</a>
+[18] <a href="https://www.loginradius.com/blog/identity/rbac-cloud-platforms-implementation">https://www.loginradius.com/blog/identity/rbac-cloud-platforms-implementation</a>
+[19] <a href="https://learn.microsoft.com/en-us/azure/architecture/guide/container-service-general-considerations">https://learn.microsoft.com/en-us/azure/architecture/guide/container-service-general-considerations</a>
+[20] <a href="https://devopsvoyager.hashnode.dev/azure-evolution-day-19-aks-vs-self-managed-kubernetes-cluster">https://devopsvoyager.hashnode.dev/azure-evolution-day-19-aks-vs-self-managed-kubernetes-cluster</a>
+[21] <a href="https://faun.pub/cloud-service-providers-azure-aws-and-gcp-a-comparative-analysis-cli-terraform-usage-part-1-8d75dae1331f">https://faun.pub/cloud-service-providers-azure-aws-and-gcp-a-comparative-analysis-cli-terraform-usage-part-1-8d75dae1331f</a>
+[22] <a href="https://turbo360.com/blog/aws-vs-azure">https://turbo360.com/blog/aws-vs-azure</a>
+[23] <a href="https://dev.to/trev_the_dev/choosing-between-cloud-providers-azure-aws-or-google-cloud-2f8g">https://dev.to/trev_the_dev/choosing-between-cloud-providers-azure-aws-or-google-cloud-2f8g</a>
+[24] <a href="https://visualpathblogs.com/mlops/cloud-mlops-aws-azure-and-gcp-compared/">https://visualpathblogs.com/mlops/cloud-mlops-aws-azure-and-gcp-compared/</a>
+[25] <a href="https://www.apporto.com/azure-vs-aws">https://www.apporto.com/azure-vs-aws</a></p>
+
+<hr>
+
+<h1>Relative Value of Vendors' Certs</h1>
+
+<p><strong>AWS v. GCP</strong></p>
+
+<p>Neither certification is universally &quot;more valuable&quot; than the other, as their worth depends on whether you value job volume or a scarcity premium. [1, 2]</p>
+
+<p>The AWS Certified Solutions Architect credential holds higher value if your goal is broad market appeal and the maximum number of job openings. Conversely, the GCP Professional Cloud Architect certification carries greater value if you are targeting specialized, high-paying niches in data analytics, AI, and Kubernetes. [3, 4, 5, 6]</p>
+
+<h2>The Core Differences</h2>
+
+<table>
+<thead>
+<tr>
+<th>Feature [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]</th>
+<th>AWS Certified Solutions Architect</th>
+<th>GCP Professional Cloud Architect</th>
+</tr>
+</thead>
+
+<tbody>
+<tr>
+<td>Market Share</td>
+<td>Global leader, holding roughly 30-32% of the cloud market.</td>
+<td>Third place, holding roughly 11-13% of the market.</td>
+</tr>
+
+<tr>
+<td>Job Market Volume</td>
+<td>Extremely high. Appears in roughly 3x more job listings than GCP.</td>
+<td>Lower volume. Roles are fewer but more specialized.</td>
+</tr>
+
+<tr>
+<td>Average Salary</td>
+<td>Highly competitive, but a massive talent pool keeps average ranges stable.</td>
+<td>Slightly higher averages due to a talent scarcity premium.</td>
+</tr>
+
+<tr>
+<td>Exam Style</td>
+<td>Focuses on memorizing product limits, configuration nuances, and long scenario prompts.</td>
+<td>Focuses on broad business logic, case studies, and engineering philosophy.</td>
+</tr>
+
+<tr>
+<td>Best For</td>
+<td>Startups, general corporate IT, and consultancy agencies.</td>
+<td>Big Data, AI/ML engineering, and containerized dev environments.</td>
+</tr>
+</tbody>
+</table>
+
+<hr>
+
+<h2>When AWS is More Valuable</h2>
+
+<ul>
+<li>To Pass the &quot;Resume Filter&quot;: Because AWS is the industry giant, non-technical HR departments frequently copy/paste &quot;AWS Solutions Architect&quot; directly into job filters. It opens the widest variety of doors.</li>
+<li>If You Favor Startups or Traditional Enterprise: Most startups launch on AWS by default, and thousands of established companies migrated to AWS years ago and need architects to maintain and optimize their massive footprints. [1, 3, 4, 13]</li>
+</ul>
+
+<h2>When GCP is More Valuable</h2>
+
+<ul>
+<li>To Stand Out in a Saturated Market: There are millions of AWS-certified professionals. Far fewer people hold professional GCP certifications, making you a rare commodity to companies specifically searching for GCP talent.</li>
+<li>If You are in Data Science or AI: Organizations heavily leverage Google Cloud for its data analytics engine (BigQuery) and advanced AI infrastructure. If you want to architect systems for machine learning, the GCP cert carries an elite reputation. [2, 5, 6, 13]</li>
+</ul>
+
+<h2>Strategic Recommendation</h2>
+
+<p>If you already possess the <strong>AWS Solutions Architect</strong> knowledge, you are in an excellent position.
+Instead of choosing one, leverage your existing knowledge to study for the GCP exam. Given that your architectural foundation transfers easily, you can pick up the <strong>GCP Professional Cloud Architect</strong> credential with minimal extra effort. Marketing yourself as a multi-cloud architect who knows both AWS and GCP is significantly more valuable to modern companies than holding either certificate alone. [1, 12, 13]</p>
+
+<p>[1] <a href="https://panitechacademy.com/blog/details/aws-certified-solutions-architect-vs-google-cloud-architect-which-certification-is-right-for-your-career/112">https://panitechacademy.com</a>
+[2] <a href="https://learn-azure-aws.beehiiv.com/p/cloud-certification-comparison">https://learn-azure-aws.beehiiv.com</a>
+[3] <a href="https://studytech.ai/blog/aws-vs-azure-vs-gcp-certifications">https://studytech.ai</a>
+[4] <a href="https://www.birjob.com/blog/cloud-certifications-ranked-aws-azure-gcp">https://www.birjob.com</a>
+[5] <a href="https://flashgenius.net/blog-article/aws-vs-azure-vs-gcp-certifications-the-ultimate-2026-guide-to-choosing-your-cloud-career-path">https://flashgenius.net</a>
+[6] <a href="https://learnomate.org/aws-vs-azure-vs-gcp-certification-which-cloud-is-best-in-2026/">https://learnomate.org</a>
+[7] <a href="https://www.heygotrade.com/en/blog/aws-vs-google-cloud-vs-azure-hyperscaler-race/">https://www.heygotrade.com</a>
+[8] <a href="https://www.programming-helper.com/tech/cloud-computing-market-share-2026-aws-azure-google-cloud-analysis">https://www.programming-helper.com</a>
+[9] <a href="https://www.linkedin.com/pulse/google-cloud-certification-vs-aws-which-better-choose-neal-k-davis-k505e">https://www.linkedin.com</a>
+[10] <a href="https://ambacia.eu/careers-post/aws-vs-azure-vs-gcp-the-ultimate-2025-comparison-for-your-career/">https://ambacia.eu</a>
+[11] <a href="https://www.linkedin.com/posts/laura-hyatt_googlecloud-aws-cloudcertification-activity-7302646141391634432-DV-1">https://www.linkedin.com</a>
+[12] <a href="https://www.reddit.com/r/googlecloud/comments/18309rg/google_professional_cloud_architect_vs_aws/">https://www.reddit.com</a>
+[13] <a href="https://kodekloud.com/blog/aws-vs-azure-vs-gcp/">https://kodekloud.com</a>
+[14] <a href="https://www.prepaway.com/certification/aws-certified-solutions-architect-vs-google-cloud-professional-cloud-architect-which-one-to-choose/">https://www.prepaway.com</a></p>
+
+<hr>
+
+<!-- 
+
+… ⋮ ︙ * ● – — ™ ® © ± ° ¹ ² ³ ¼ ½ ¾ ÷ × ₽ € ¥ £ ¢ ¤ ♻ ⚐ ⚑ ✪ ❤  \ufe0f
+☢ ☣ ☠ ¦ ¶ § † ‡ ß µ Ø ƒ Δ ☡ ☈ ☧ ☩ ✚ ☨ ☦ ☓ ♰ ♱ ✖  ☘  웃 𝐀𝐏𝐏 🡸 🡺 ➔
+ℹ️ ⚠️ ✅ ⌛ 🚀 🚧 🛠️ 🔧 🔍 🧪 👈 ⚡ ❌ 💡 🔒 📊 📈 🧩 📦 🥇 ✨️ 🔚
+
+# Markdown Cheatsheet
+
+[Markdown Cheatsheet](https://github.com/adam-p/markdown-here/wiki/Markdown-Cheatsheet "Wiki @ GitHub")
+
+# README HyperLink
+
+README ([MD](__PATH__/README.md)|[HTML](__PATH__/README.html)) 
+
+# Bookmark
+
+- Target
+<a name="foo"></a>
+
+- Reference
+[Foo](#foo)
+
+-->
+ 
+    </main>
+
+    <script src="https://sempernow.github.io/refpages/sa/js/base.js"></script>
+    <script>
+        ;(function(o, undefined){
+            'use strict'
+            window.addEventListener('load', () => {
+                ;(() => {})//()
+                ;(() => {})//()
+                ;(() => { // FOO LAB
+                    const log = o.log('foo')
+                        ,main = o.css('MAIN')
+                    log('foo')
+                    o.toDOM(main, '<h1>TEST</h1>')
+                })//()
+            })
+        })( (typeof window !== 'undefined') 
+            && (window[__APP__] = window[__APP__] || {})
+                || (typeof global !== 'undefined') 
+                    && (global[__APP__] = global[__APP__] || {})
+        );
+    </script>
+</body>
+</html>

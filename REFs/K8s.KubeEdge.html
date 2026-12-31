@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <title>K8s.KubeEdge</title>
+    <link rel="icon" href="https://sempernow.github.io/refpages/sa/favicon.png">
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/normalize.css">
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/main.css">
+    <!--
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/dev.css">
+    -->
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/hljs.github.min.css">
+    <style>
+
+    </style>
+    <script src="https://sempernow.github.io/refpages/sa/js/hl.min.js"></script>
+    <script>hljs.highlightAll()</script>
+</head>
+<body>
+    <main>
+        <h1><a href="https://kubeedge.io/">KubeEdge</a></h1>
+
+<blockquote>
+<p>An open-source system designed to extend native containerized application orchestration and device management to hosts at the &quot;Edge.&quot;</p>
+</blockquote>
+
+<p>It is a <a href="https://www.cncf.io/announcements/2024/10/15/cloud-native-computing-foundation-announces-kubeedge-graduation/">CNCF Graduate</a> built on Kubernetes.</p>
+
+<h2>Core Use Case Scenarios</h2>
+
+<p>KubeEdge is primarily used in Edge environments; <em>where computing needs to be moved closer to data sources</em> to reduce latency, save bandwidth, and ensure offline autonomy.</p>
+
+<ul>
+<li>Intelligent Transportation &amp; Smart Cities:</li>
+<li>Highway Toll Systems: Managing nearly 100,000 edge nodes and 500,000 applications in unmanned toll stations across China.
+
+<ul>
+<li>Bridge Monitoring: The <a href="https://kubeedge.io/case-studies/">Hong Kong-Zhuhai-Macao Bridge</a> uses KubeEdge to collect data from over 14 types of sensors (CO2, noise, temperature) and deploy AI applications at the edge for real-time monitoring.</li>
+<li>Smart Road Infrastructure: Deploying roadside units (RSUs) to process perception and navigation workloads for autonomous driving.</li>
+</ul></li>
+<li>Industrial IoT (IIoT) &amp; Manufacturing:</li>
+<li>Smart Factories: Automating safety monitoring through AI at the edge to reduce accidents and improve production efficiency.
+
+<ul>
+<li>Coal Mine Safety: Implementing the &quot;Mine Brain&quot; solution to manage cloud-edge-device collaboration for safer coal production.</li>
+<li>Offshore Oil Fields: Managing sensors and edge nodes centrally even with unstable maritime network conditions.</li>
+</ul></li>
+<li>Logistics &amp; Retail:</li>
+<li>Smart Logistics: SF Technology leverages KubeEdge for automated sorting and tracking product conditions in cold chain logistics using real-time sensor data.
+
+<ul>
+<li>Retail Chains: Deploying inventory management and customer analytics across thousands of stores while ensuring local autonomy during network outages.</li>
+</ul></li>
+<li>Emerging Frontiers:</li>
+
+<li><p>Satellite-Ground Collaboration: Enabling satellites to perform AI inference locally to reduce data return by 90% and improve identification accuracy by 50%.</p>
+
+<ul>
+<li>Energy Management: Managing smart grids and energy distribution nodes for real-time monitoring and efficient power allocation.</li>
+</ul></li>
+
+<li><p><a href="https://medium.com/@arbnair97/how-to-configure-kubeedge-in-a-kubernetes-cluster-6b7c99106f74">Edge Computing in Kubernetes using KubeEdge | by Arjun B ...</a></p></li>
+
+<li><p><a href="https://www.altoros.com/blog/kubeedge-monitoring-edge-devices-at-the-worlds-longest-sea-bridge/">KubeEdge: Monitoring Edge Devices at the World's Longest Sea ...</a></p></li>
+</ul>
+
+<h3>Why KubeEdge for These Use Cases?</h3>
+
+<p>The technical advantages that drive these specific use cases include:</p>
+
+<ul>
+<li>Edge Autonomy: Edge nodes can continue operating and managing local devices even when disconnected from the cloud.</li>
+<li>Low Resource Footprint: The edge component (EdgeCore) requires only about 70MB of memory, making it suitable for resource-constrained IoT gateways.</li>
+<li>Simplified Device Management: Built-in support for protocols like <strong>MQTT</strong>, <strong>Bluetooth</strong>, and <strong>Modbus</strong> through a mapper framework allows for easy <strong>digital twin management</strong>.</li>
+<li>Scalability: Optimized messaging allows it to support far more nodes than standard Kubernetes clusters (tested up to 100,000 nodes).</li>
+</ul>
+
+<h2>Model / Capability</h2>
+
+<p>In a standard Kubernetes cluster, worker nodes are highly sensitive to network latency and instability. KubeEdge was specifically designed to solve this by fundamentally changing how the cloud and the node communicate.</p>
+
+<h3>Why Standard Kubernetes Fails with Latency</h3>
+
+<p>Standard Kubernetes expects a reliable, low-latency connection between the control plane and worker nodes.</p>
+
+<ul>
+<li>Heartbeat Mechanism: Every 10 seconds (by default), a kubelet sends a heartbeat to the API server.</li>
+<li>Timeout &amp; Eviction: If the control plane doesn't hear from a node for 40 seconds (the default node-monitor-grace-period), it marks the node as NotReady.</li>
+<li>Pod Rescheduling: After roughly 5 minutes (default-not-ready-toleration-seconds), the control plane begins evicting pods from that &quot;failed&quot; node and tries to restart them elsewhere.</li>
+<li>The Result: In high-latency edge environments (like a ship at sea or a remote factory), temporary network spikes cause &quot;churn,&quot; where Kubernetes constantly kills and restarts healthy applications just because the connection was briefly slow. [2, 3, 4, 5]</li>
+</ul>
+
+<h3>How KubeEdge Fixes This</h3>
+
+<p>KubeEdge replaces the standard Kubernetes communication model with an <strong>asynchronous, reliable messaging system</strong>.</p>
+
+<ul>
+<li>Edge Autonomy (Local Persistence): Unlike a standard node that loses its state when disconnected, KubeEdge nodes use a local database (<strong>SQLite</strong>) to store metadata. If the connection to the cloud drops, the edge node continues running its current workloads based on this local cache.</li>
+<li>Efficient Messaging: KubeEdge uses protocols like <strong>WebSockets</strong> and <strong>MQTT</strong> instead of the constant &quot;list-watch&quot; HTTP requests used by standard Kubernetes. This drastically reduces the data sent over the wire and is much more tolerant of packet loss and high round-trip times.</li>
+<li>No Forced Evictions: Because the control plane knows these nodes are at the &quot;edge,&quot; it doesn't immediately assume a missing heartbeat means the hardware failed. <strong><em>It allows the edge node to remain autonomous until the link is restored</em></strong>, at which point it re-synchronizes metadata.</li>
+<li>Startup Capability: A KubeEdge node can even restart and recover its local services while completely offline by reading from its local database—something a standard Kubernetes node cannot do.<br></li>
+</ul>
+
+<p>Performance Comparison</p>
+
+<table>
+<thead>
+<tr>
+<th>Feature</th>
+<th>Standard Kubernetes</th>
+<th>KubeEdge</th>
+</tr>
+</thead>
+
+<tbody>
+<tr>
+<td>Typical Latency Limit</td>
+<td>High sensitivity (40s timeout)</td>
+<td>High tolerance (minutes/hours/days)</td>
+</tr>
+
+<tr>
+<td>Offline Operation</td>
+<td>Pods may stop or be evicted</td>
+<td>Full autonomous operation</td>
+</tr>
+
+<tr>
+<td>Communication</td>
+<td>Synchronous (HTTP List-Watch)</td>
+<td>Asynchronous (Websocket/MQTT)</td>
+</tr>
+
+<tr>
+<td>Local Cache</td>
+<td>Memory-only (lost on reboot)</td>
+<td>Persistent Database (SQLite)</td>
+</tr>
+</tbody>
+</table>
+
+<h2>&nbsp;</h2>
+
+<hr>
+
+<!-- 
+
+… ⋮ ︙ • ● – — ™ ® © ± ° ¹ ² ³ ¼ ½ ¾ ÷ × ₽ € ¥ £ ¢ ¤ ♻ ⚐ ⚑ ✪ ❤  \ufe0f
+☢ ☣ ☠ ¦ ¶ § † ‡ ß µ Ø ƒ Δ ☡ ☈ ☧ ☩ ✚ ☨ ☦ ☓ ♰ ♱ ✖  ☘  웃 𝐀𝐏𝐏 🡸 🡺 ➔
+ℹ️ ⚠️ ✅ ⌛ 🚀 🚧 🛠️ 🔧 🔍 🧪 👈 ⚡ ❌ 💡 🔒 📊 📈 🧩 📦 🥇 ✨️ 🔚
+
+# Markdown Cheatsheet
+
+[Markdown Cheatsheet](https://github.com/adam-p/markdown-here/wiki/Markdown-Cheatsheet "Wiki @ GitHub")
+
+# README HyperLink
+
+README ([MD](__PATH__/README.md)|[HTML](__PATH__/README.html)) 
+
+# Bookmark
+
+- Target
+<a name="foo"></a>
+
+- Reference
+[Foo](#foo)
+
+-->
+ 
+    </main>
+
+    <script src="https://sempernow.github.io/refpages/sa/js/base.js"></script>
+    <script>
+        ;(function(o, undefined){
+            'use strict'
+            window.addEventListener('load', () => {
+                ;(() => {})//()
+                ;(() => {})//()
+                ;(() => { // FOO LAB
+                    const log = o.log('foo')
+                        ,main = o.css('MAIN')
+                    log('foo')
+                    o.toDOM(main, '<h1>TEST</h1>')
+                })//()
+            })
+        })( (typeof window !== 'undefined') 
+            && (window[__APP__] = window[__APP__] || {})
+                || (typeof global !== 'undefined') 
+                    && (global[__APP__] = global[__APP__] || {})
+        );
+    </script>
+</body>
+</html>

@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <title>K8s.ESO</title>
+    <link rel="icon" href="https://sempernow.github.io/refpages/sa/favicon.png">
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/normalize.css">
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/main.css">
+    <!--
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/dev.css">
+    -->
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/hljs.github.min.css">
+    <style>
+
+    </style>
+    <script src="https://sempernow.github.io/refpages/sa/js/hl.min.js"></script>
+    <script>hljs.highlightAll()</script>
+</head>
+<body>
+    <main>
+        <h1><a href="https://external-secrets.io/latest/">External Secrets Operator (ESO)</a></h1>
+
+<p>External Secrets Operator reads information from a third-party service like AWS Secrets Manager
+and automatically injects the values as Kubernetes Secrets.</p>
+
+<p>The External Secrets Operator (ESO) maps a secret from its source of truth to a Kubernetes Secret through a declarative, controller-driven reconciliation loop. The core mapping logic is defined in the <code>ExternalSecret</code> custom resource, which acts as a blueprint specifying <strong>what</strong> to fetch, <strong>where</strong> to put it, and <strong>how</strong> to keep it in sync.</p>
+
+<pre><code class="language-bash">helm repo add external-secrets https://charts.external-secrets.io
+
+helm install external-secrets \
+   external-secrets/external-secrets \
+    -n external-secrets \
+    --create-namespace \
+  # --set installCRDs=false
+</code></pre>
+
+<p>Fanout one secret to apps across namespaces</p>
+
+<pre><code>         AWS Secrets Manager
+          (Source of Truth) 
+              secret-1
+                 |
+                 |
+                ESO 
+(SecretStore, ClusterExternalSecret)
+                 |
+          -------|---------
+          |               |
+    app-1/app-1      app-2/app-2 
+</code></pre>
+
+<h3>🔄 The Mapping Workflow</h3>
+
+<p>The mapping process follows a clear sequence managed by the ESO controller:</p>
+
+<p>1.  <strong>Store Resolution</strong>: The controller reads the <code>spec.secretStoreRef</code> in the <code>ExternalSecret</code> to locate the appropriate <code>SecretStore</code> or <code>ClusterSecretStore</code> . This store contains the authentication details and connection info for the external provider (e.g., AWS Secrets Manager, Vault).
+2.  <strong>Data Fetching</strong>: Using the credentials from the store, ESO connects to the external API and fetches the specific keys or properties defined in the <code>ExternalSecret</code>'s <code>data</code> or <code>dataFrom</code> sections .
+3.  <strong>Target Materialization</strong>: ESO writes the fetched values into a standard Kubernetes <code>Secret</code> object. The name of this target Secret is determined by <code>spec.target.name</code> (defaulting to the <code>ExternalSecret</code>'s name if unspecified) .
+4.  <strong>Continuous Sync</strong>: The operator ensures the Kubernetes Secret remains in sync with the external source based on the <code>refreshInterval</code> and <code>refreshPolicy</code> (e.g., Periodic, OnChange, or CreatedOnce) .</p>
+
+<h3>📝 Key Configuration Elements</h3>
+
+<p>The mapping is explicitly controlled by specific fields in the <code>ExternalSecret</code> manifest:</p>
+
+<p>*   <strong>Mapping Keys</strong>: The <code>spec.data</code> field maps a specific external key (<code>remoteRef.key</code>) to a specific key in the Kubernetes Secret (<code>secretKey</code>). Alternatively, <code>spec.dataFrom</code> can pull entire structured objects (like JSON) or find multiple secrets based on tags .
+*   <strong>Transformation</strong>: Before the Secret is created, ESO can transform the data using Go templates via <code>spec.target.template</code>. This is useful for reformatting data, extracting specific parts of a certificate, or injecting values into a configuration file format .
+*   <strong>Lifecycle Ownership</strong>: The <code>spec.target.creationPolicy</code> dictates how ESO interacts with an existing Secret. The default <code>Owner</code> policy makes ESO the owner (deleting the Secret if the <code>ExternalSecret</code> is removed), while <code>Merge</code> allows ESO to inject values into a pre-existing Secret without taking ownership .</p>
+
+<h3>💡 Practical Examples</h3>
+
+<p>mTLS PKI</p>
+
+<pre><code class="language-yaml">apiVersion: external-secrets.io/v1beta1
+kind: ExternalSecret
+metadata:
+  name: app-mtls-identity
+  namespace: prod-apps
+spec:
+  refreshInterval: &quot;1h&quot; # Automatically rotates keys when they update in AWS
+  secretStoreRef:
+    name: aws-secretsmanager-store
+    kind: SecretStore
+  target:
+    name: app-mtls-tls-secret # The name of the final K8s secret
+    template:
+      type: kubernetes.io/tls # Enforces standard K8s TLS structure
+      data:
+        # Mapping extracted keys into standard Kubernetes TLS filenames
+        tls.crt: &quot;{{ .cert }}&quot;
+        tls.key: &quot;{{ .key }}&quot;
+        ca.crt: &quot;{{ .ca }}&quot;
+  data:
+  # Extracts individual fields out of a single JSON payload in AWS
+  - secretKey: cert
+    remoteRef:
+      key: prod/mtls-identity
+      property: certificate
+  - secretKey: key
+    remoteRef:
+      key: prod/mtls-identity
+      property: private_key
+  - secretKey: ca
+    remoteRef:
+      key: prod/mtls-identity
+      property: root_ca
+</code></pre>
+
+<p>At AWS SecretsManager, there is one JSON object, <code>prod/mtls-identity</code>, per set of mTLS PKI:</p>
+
+<pre><code class="language-json">{
+  &quot;certificate&quot;: &quot;-----BEGIN CERTIFICATE-----\nMIICXAIBAAKCAQEA0k...\n-----END CERTIFICATE-----&quot;,
+  &quot;private_key&quot;: &quot;-----BEGIN RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEA...\n-----END RSA PRIVATE KEY-----&quot;,
+  &quot;root_ca&quot;: &quot;-----BEGIN CERTIFICATE-----\nMIIFdzCCBFCgAwIBAg...\n-----END CERTIFICATE-----&quot;
+}
+</code></pre>
+
+<p>Each &quot;file&quot; is a <code>property</code> and identified/declared as such at the K8s <code>ExternalSecret</code> .</p>
+
+<p>Password </p>
+
+<pre><code class="language-yaml">apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: my-app-secret
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    name: aws-store
+    kind: SecretStore
+  target:
+    name: my-app-credentials # The resulting K8s Secret name
+  data:
+  - secretKey: password       # Key in the K8s Secret
+    remoteRef:
+      key: prod/db/password   # Key in the external provider
+</code></pre>
+
+<p>In this example, ESO fetches the value at <code>prod/db/password</code> from the store <code>aws-store</code> and maps it to the key <code>password</code> inside a new Kubernetes Secret named <code>my-app-credentials</code>. Workloads can then consume this Secret using standard Kubernetes mechanisms (e.g., <code>envFrom</code> or volume mounts) .</p>
+
+<hr>
+
+<p>The Source of Truth (SoT) for the External Secrets Operator (ESO) <strong>cannot be arbitrary storage like an S3 bucket</strong>. ESO is not designed to read raw files or objects from general-purpose storage; it specifically integrates with <strong>secret management systems</strong> through predefined Provider interfaces.</p>
+
+<h3>Why S3 is Not Supported</h3>
+
+<p>ESO's architecture relies on a <code>SecretStore</code> resource that maps to a specific <strong>external API</strong> capable of returning key-value pairs or structured secret data. S3 is an object storage service, not a secret management API, and ESO does not have a built-in S3 provider to parse objects from a bucket as secrets.</p>
+
+<h3>What ESO Does Support</h3>
+
+<p>ESO supports a curated list of dedicated secret providers. Common examples include:
+*   <strong>Cloud Secret Managers</strong>: AWS Secrets Manager, AWS SSM Parameter Store, Google Cloud Secret Manager, Azure Key Vault.
+*   <strong>Self-Hosted &amp; Other Tools</strong>: HashiCorp Vault, 1Password, GitLab Variables, and generic Webhooks.</p>
+
+<h3>Possible Workarounds (If You Must Use S3)</h3>
+
+<p>If your secrets are stored in S3, you would need to introduce an intermediary:</p>
+
+<p>1.  <strong>Use a Generic Webhook</strong>: You could build a custom API (using a Lambda or a small service) that reads the object from S3 and returns it. You would then configure ESO's <strong>Webhook provider</strong> to call that API.
+2.  <strong>Migrate</strong>: Move the secrets from S3 into a dedicated secret manager (like AWS Secrets Manager) and point ESO to that instead.</p>
+
+<p>In short, while ESO is flexible, its &quot;source of truth&quot; must be a service that speaks the language of secrets, not just raw object storage.</p>
+
+<hr>
+
+<p>In a highly isolated, restricted environment such as AWS <code>us-iso-*</code>, if the Certificate Authority (CA) is self-built PKI, the External Secrets Operator (ESO) can indeed be used, but the core prerequisite is: <strong>you must explicitly configure ESO to trust this self-built CA, otherwise TLS connections will fail due to <code>x509: certificate signed by unknown authority</code></strong>.</p>
+
+<p>In such environments, you need to address the trust issue from two levels: ESO's own operational dependencies and the external secret source it connects to.</p>
+
+<h3>🔐 Core Solution: Configure Custom CA Trust</h3>
+
+<p>ESO's Providers typically support injecting custom CA certificates. You need to add the CA certificate chain (PEM format) that signed the external service's certificate to the <code>SecretStore</code> or <code>ClusterSecretStore</code> configuration.</p>
+
+<p><strong>Configuration Example (using a generic Provider structure):</strong></p>
+
+<pre><code class="language-yaml">apiVersion: external-secrets.io/v1
+kind: SecretStore
+metadata:
+  name: my-isolated-store
+spec:
+  provider:
+    # Take vault as an example, other providers have similar caBundle/caProvider fields
+    vault:
+      server: &quot;https://vault.internal.iso&quot;
+      path: &quot;secret&quot;
+      version: &quot;v2&quot;
+      # Method 1: Directly fill in the Base64-encoded CA certificate
+      caBundle: &quot;&lt;Base64 encoded CA certificate&gt;&quot;
+      # Method 2: Reference CA from ConfigMap or Secret (more recommended)
+      caProvider:
+        type: ConfigMap
+        name: internal-ca-bundle
+        key: ca.crt
+        namespace: external-secrets
+      auth:
+        # ... authentication configuration
+</code></pre>
+
+<p>ESO official documentation explicitly mentions in multiple Provider pages (such as Passbolt, Conjur) that if the service uses a certificate signed by a private CA, it is necessary to configure the CA bundle through <code>caBundle</code> or <code>caProvider</code>.</p>
+
+<h3>☁️ Special Considerations for AWS Isolated Regions (<code>us-iso-*</code>)</h3>
+
+<p>If your secret source is an AWS service within the isolated region (such as Secrets Manager), in addition to the CA issue, you also need to handle <strong>endpoint resolution</strong>.</p>
+
+<p>1.  <strong>Custom AWS Endpoints</strong>: AWS isolated regions use completely different endpoint addresses than standard commercial regions. ESO supports overriding default endpoints through environment variables. You need to set the following on the ESO Controller Deployment:
+    *   <code>AWS_SECRETSMANAGER_ENDPOINT</code>: Point to the Secrets Manager endpoint within the isolated region.
+    *   <code>AWS_STS_ENDPOINT</code>: Point to the STS endpoint within the isolated region (if IAM roles are used).
+2.  <strong>CA Trust</strong>: AWS services within the isolated region typically also use certificates issued by internal CAs. You need to ensure that ESO's container image trusts the root CA of that region, or that the CA bundle is injected at the system level (such as mounting to <code>/etc/pki/tls/certs</code>).</p>
+
+<h3>📦 ESO's Own Deployment in Restricted Environments</h3>
+
+<p>In addition to connecting to external services, ESO's own installation also needs to adapt to network isolation:
+*   <strong>Image Mirroring</strong>: ESO's Controller, Webhook, and CertController images need to be pushed to a private container registry within the isolated environment.
+*   <strong>Disable External Dependencies</strong>: Ensure ESO's Helm Chart does not attempt to pull images or charts from the public internet.</p>
+
+<h3>💎 Summary</h3>
+
+<p>In <code>us-iso-*</code> environments, ESO can function normally, but it is no longer &quot;out-of-the-box&quot;. You must explicitly inject the self-built CA certificate chain into the <code>SecretStore</code> (via <code>caBundle</code>/<code>caProvider</code>), and if using AWS native services, you also need to override the default endpoints via environment variables.</p>
+
+<hr>
+
+<p>In an isolated environment, if PKI materials are stored in S3 out-of-band, introducing a Lambda function to bridge S3 and AWS Secrets Manager, and then letting ESO read from Secrets Manager, is a feasible architecture. This essentially adds a &quot;secret material loading pipeline&quot; before ESO.</p>
+
+<h3>Architecture Feasibility</h3>
+
+<p>This approach works because it breaks down the problem into three independently controllable segments:</p>
+
+<ol>
+<li><strong>S3 as the out-of-band PKI storage location</strong>: The CA generates certificates/keys out-of-band and places them in S3, which is a static storage layer and does not interact directly with ESO.</li>
+<li><strong>Lambda as the synchronization bridge</strong>: Use S3 event notifications to trigger Lambda, which reads new objects and writes them to Secrets Manager. AWS natively supports S3 event notifications to Lambda, with event types such as <code>s3:ObjectCreated:Put</code>.</li>
+<li><strong>Secrets Manager as ESO's source of truth</strong>: ESO natively supports AWS Secrets Manager; you only need to configure <code>SecretStore</code> to point to the correct region and endpoint, and it can then synchronize secrets to a Kubernetes Secret.</li>
+</ol>
+
+<h3>Key Configuration Points in Isolated Environments</h3>
+
+<p>In <code>us-iso-*</code> environments, there are a few additional details to note:</p>
+
+<p><strong>Lambda trigger configuration</strong>: In the S3 bucket notification configuration, the target ARN should point to the Lambda function within the isolated region. Lambda needs to have permission to write to Secrets Manager, and the execution role's IAM policy needs to allow <code>secretsmanager:PutSecretValue</code> (or <code>CreateSecret</code> + <code>PutSecretValue</code>).</p>
+
+<p><strong>ESO's Secrets Manager endpoint</strong>: Although ESO supports AWS Secrets Manager, in isolated regions you must explicitly override the default endpoint. ESO's Controller supports specifying custom endpoints through environment variables, where <code>AWS_SECRETSMANAGER_ENDPOINT</code> points to the Secrets Manager endpoint within the isolated region.</p>
+
+<p><strong>CA trust chain</strong>: If the Secrets Manager endpoint within the isolated region uses a certificate issued by a self-built CA, ESO's connection to Secrets Manager will still encounter TLS trust issues. You need to inject the CA bundle through the <code>caBundle</code> or <code>caProvider</code> field in <code>SecretStore</code> (if the provider supports it), or mount the CA to the system trust store path in the ESO Pod.</p>
+
+<p><strong>Secret format</strong>: Lambda writes PKI materials (such as certificates and private keys) to Secrets Manager. It is recommended to use JSON key-value pairs for storage, for example <code>{&quot;tls.crt&quot;: &quot;...&quot;, &quot;tls.key&quot;: &quot;...&quot;}</code>, so that ESO's <code>dataFrom</code> or <code>data</code> mapping is more straightforward when extracting them.</p>
+
+<h3>A Detail to Watch Out For</h3>
+
+<p>S3 event notifications may occasionally be delivered more than once, and Lambda functions should be designed to be idempotent. As long as the content written to Secrets Manager is consistent each time (overwrite rather than append), repeated triggers will not cause problems. Additionally, if the PKI file is large (for example, a complete certificate chain plus private key), be mindful of the Secrets Manager single secret size limit (64 KB), though typically PKI materials are far smaller than this limit.</p>
+
+<h2>In summary, this solution is reasonable in isolated environments: S3 stores the raw materials, Lambda handles the &quot;movement&quot; of materials, Secrets Manager provides a standardized secret interface for ESO, and ESO completes the final step of synchronizing to Kubernetes. The only additional configuration work lies in the custom endpoint and CA trust for ESO within the isolated region.</h2>
+
+<p>When using the External Secrets Operator (ESO) to inject PKI material (such as private keys, public certificates, and CA bundles) into Kubernetes, AWS Secrets Manager is the most appropriate and robust source of truth.
+While SSM Parameter Store can technically hold this material, Secrets Manager is better suited for PKI data for several operational reasons.</p>
+
+<p>Why AWS Secrets Manager is Preferable for PKI with ESO</p>
+
+<ol>
+<li>Large Payload Capacities:
+PKI material—especially full certificate chains combined with private keys—can easily bloat. AWS Secrets Manager supports secret sizes up to 64 KB. In contrast, SSM Parameter Store limits standard parameters to 4 KB, which can be easily exceeded if you are bundling multiple root/intermediate certificates together.</li>
+
+<li><p>Native Multi-Key JSON Payloads:
+ESO handles JSON structures natively using the SecretStore or ClusterSecretStore resources. In Secrets Manager, you can store your PKI components cleanly in a single JSON object:</p>
+
+<pre><code class="language-json">{
+  &quot;tls.crt&quot;: &quot;---BEGIN CERTIFICATE---...&quot;,
+  &quot;tls.key&quot;: &quot;---BEGIN RSA PRIVATE KEY---...&quot;,
+  &quot;ca.crt&quot;: &quot;---BEGIN CERTIFICATE---...&quot;
+}
+</code></pre></li>
+</ol>
+
+<p>ESO can target this single AWS secret and automatically map it into a standard Kubernetes kubernetes.io/tls secret. Doing this in SSM Parameter Store requires creating multiple hierarchical parameters (e.g., <code>/pki/tls.crt /pki/tls.key</code>), resulting in multiple ESO trackers and more complex configurations.
+3. Auditability and Strict Lifecycle Control:
+PKI assets are high-value targets. Secrets Manager provides detailed AWS CloudTrail logging down to the specific secret version, making it easier to track exactly when and who accessed a private key before it was synced to your cluster.</p>
+
+<p>How ESO Maps the Secrets Manager Source of Truth</p>
+
+<p>When configuring ESO, you define an ExternalSecret that pulls directly from the Secrets Manager JSON payload. This ensures your cluster treats AWS as the immutable source of truth:</p>
+
+<pre><code class="language-yaml">apiVersion: external-secrets.io/v1beta1
+kind: ExternalSecret
+metadata:
+  name: institutional-pki
+spec:
+  refreshInterval: &quot;1h&quot; # Automatically pulls updated certs if they renew in AWS
+  secretStoreRef:
+    name: aws-secretsmanager-store
+    kind: SecretStore
+  target:
+    name: cluster-tls-secret # The resulting native Kubernetes Secret
+    template:
+      type: kubernetes.io/tls # Correct K8s type for PKI
+  data:
+    - secretKey: tls.crt
+      remoteRef:
+        key: prod/app/pki # Name of your AWS Secrets Manager Secret
+        property: tls.crt
+    - secretKey: tls.key
+      remoteRef:
+        key: prod/app/pki
+        property: tls.key
+</code></pre>
+
+<p>The Alternative: AWS Certificate Manager (ACM)</p>
+
+<p>If you are looking for a service that actually generates and manages the lifecycle of the PKI material (rather than just storing it), AWS Private CA combined with AWS Certificate Manager (ACM) is the actual source of truth for AWS-native PKI.</p>
+
+<p>However, because ESO's primary job is mapping raw key/value pairs to Kubernetes secrets, AWS Secrets Manager remains the intermediate &quot;storage&quot; source of truth that bridges raw PKI files to the External Secrets Operator seamlessly.</p>
+
+<p>IAM Policy configuration is required to safely grant the External Secrets Operator access to that specific PKI secret in AWS, else use ESO's native integration with ACM directly.</p>
+
+<hr>
+
+<!-- 
+
+… ⋮ ︙ • ● – — ™ ® © ± ° ¹ ² ³ ¼ ½ ¾ ÷ × ₽ € ¥ £ ¢ ¤ ♻ ⚐ ⚑ ✪ ❤  \ufe0f
+☢ ☣ ☠ ¦ ¶ § † ‡ ß µ Ø ƒ Δ ☡ ☈ ☧ ☩ ✚ ☨ ☦ ☓ ♰ ♱ ✖  ☘  웃 𝐀𝐏𝐏 🡸 🡺 ➔
+ℹ️ ⚠️ ✅ ⌛ 🚀 🚧 🛠️ 🔧 🔍 🧪 👈 ⚡ ❌ 💡 🔒 📊 📈 🧩 📦 🥇 ✨️ 🔚
+
+# Markdown Cheatsheet
+
+[Markdown Cheatsheet](https://github.com/adam-p/markdown-here/wiki/Markdown-Cheatsheet "Wiki @ GitHub")
+
+# README HyperLink
+
+README ([MD](__PATH__/README.md)|[HTML](__PATH__/README.html)) 
+
+# Bookmark
+
+- Target
+<a name="foo"></a>
+
+- Reference
+[Foo](#foo)
+
+-->
+ 
+    </main>
+
+    <script src="https://sempernow.github.io/refpages/sa/js/base.js"></script>
+    <script>
+        ;(function(o, undefined){
+            'use strict'
+            window.addEventListener('load', () => {
+                ;(() => {})//()
+                ;(() => {})//()
+                ;(() => { // FOO LAB
+                    const log = o.log('foo')
+                        ,main = o.css('MAIN')
+                    log('foo')
+                    o.toDOM(main, '<h1>TEST</h1>')
+                })//()
+            })
+        })( (typeof window !== 'undefined') 
+            && (window[__APP__] = window[__APP__] || {})
+                || (typeof global !== 'undefined') 
+                    && (global[__APP__] = global[__APP__] || {})
+        );
+    </script>
+</body>
+</html>

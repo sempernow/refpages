@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <title>Network.comms.IoT.LPWAN.WPAN.LoRa.ZigBee.HaLow.BLE</title>
+    <link rel="icon" href="https://sempernow.github.io/refpages/sa/favicon.png">
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/normalize.css">
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/main.css">
+    <!--
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/dev.css">
+    -->
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/hljs.github.min.css">
+    <style>
+
+    </style>
+    <script src="https://sempernow.github.io/refpages/sa/js/hl.min.js"></script>
+    <script>hljs.highlightAll()</script>
+</head>
+<body>
+    <main>
+        <h1>IoT Connectivity</h1>
+
+<table>
+<thead>
+<tr>
+<th>Class</th>
+<th>Protocols</th>
+<th>Typical Range</th>
+<th>Primary Topology</th>
+</tr>
+</thead>
+
+<tbody>
+<tr>
+<td>LPWAN</td>
+<td>Wi-Fi HaLow<br>LoRaWAN</td>
+<td>Long<br>(500m – 10+ km)</td>
+<td>Star (direct to gateway/AP)</td>
+</tr>
+
+<tr>
+<td>WPAN/Mesh</td>
+<td>Zigbee<br>BLE</td>
+<td>Short<br>(10m – 100m)</td>
+<td>Point-to-point or Mesh</td>
+</tr>
+</tbody>
+</table>
+
+<blockquote>
+<p><strong>Wi-Fi HaLow</strong> is sometimes called a high-throughput LPWAN or long-range Wi-Fi because it bridges the gap; offers LPWAN-like range with faster speeds than LoRaWAN.</p>
+</blockquote>
+
+<h2>TL;DR</h2>
+
+<p>For low-power, low-bandwidth communications:</p>
+
+<ul>
+<li>Choose <strong>LoRa</strong> for outdoor sensors, farms, smart cities, or large multifamily/commercial buildings where long distance, wall penetration, and minimal gateway count matter most. For a deeper look at building-scale trade-offs, see the DOOR smart-apartment wireless guide.</li>
+<li>Choose <strong>Zigbee</strong> for dense smart-home setups (lights, switches, sensors) where low per-device cost and a wide selection of devices are priorities.</li>
+<li>Choose <strong>Z-Wave</strong> for smart locks, security sensors, and rooms with heavy Wi-Fi congestion where sub-GHz reliability and strict certification are worth paying extra for.</li>
+</ul>
+
+<hr>
+
+<h1>LPWAN (Low-Power Wide-Area Network)</h1>
+
+<ul>
+<li>Includes: <strong>Wi-Fi HaLow</strong> (802.11ah), <strong>LoRaWAN</strong>, <strong>Sigfox</strong>, <strong>NB-IoT</strong>, and <strong>LTE-M</strong>.</li>
+<li>What defines it: Designed for long-range communication (hundreds of meters to several kilometers) at <strong>low bit rates</strong>, <strong>low power</strong> allowing battery-powered devices to transmit small amounts of data across wide areas or through heavy obstacles.</li>
+</ul>
+
+<hr>
+
+<h2><a href="https://en.wikipedia.org/wiki/LoRa">LoRa</a> (Long Range) | L1</h2>
+
+<p>Proprietary wireless modulation technique designed for the <strong>IoT</strong>,
+allowing devices to communicate over long distances
+while consuming very little power.</p>
+
+<p>Owned by <a href="https://en.wikipedia.org/wiki/Semtech">Semtech</a></p>
+
+<p>LoRa is strictly <strong>a physical-layer wireless modulation technique</strong>—similar to how AM/FM radio works—meaning it simply translates data into long-range, low-power radio waves without needing an IP address, cellular network, or internet connection to function.</p>
+
+<ul>
+<li><strong>Tiny Bandwidth</strong>: 0.3 kbps to 50 kbps (Texting)</li>
+<li><strong>Long Range</strong>:
+
+<ul>
+<li>Rural: 10 to 15 km</li>
+<li>Urban: 2 to 5 km</li>
+</ul></li>
+<li>Is not a complete network protocol;<br>
+only the physical layer of systems like LoRaWAN and Meshtastic.</li>
+<li>Uses CSS (Chirp Spread Spectrum);<br>
+spreads the signal across a wider bandwidth,<br>
+making it highly resistant to interference<br>
+and able to be detected even below the noise floor.<br></li>
+<li>Unlicensed Spectrum: Free <strong>ISM</strong> ( Industrial, Scientific, and Medical) bands
+
+<ul>
+<li>EU/Europe: 868 MHz</li>
+<li>USA/Canada/Mexico: <strong>915 MHz</strong></li>
+</ul></li>
+</ul>
+
+<p>Though LoRa is completely <strong>decoupled from Internet</strong> at the radio level,
+it is <strong>compatible with Internet</strong> through gateways.</p>
+
+<ul>
+<li>Decoupled (No Internet Needed):<br>
+Two LoRa devices can communicate directly with each other peer-to-peer (or in an offline mesh network like Meshtastic) over several miles. In this setup, the data stays entirely local and never touches the internet.</li>
+<li>Compatible (Internet-Connected):<br>
+To send that sensor data to a cloud dashboard or phone app, a <strong>LoRaWAN</strong> gateway acts as a bridge. The gateway receives the local LoRa radio signal and forwards the data over standard IP networks (Wi-Fi, Ethernet, or cellular) to the internet.</li>
+</ul>
+
+<h3>LoRaWAN (<a href="https://en.wikipedia.org/wiki/LoRaWAN">Wiki</a>|<a href="https://lora-alliance.org/about-lorawan/">Org</a>) | L2</h3>
+
+<p>An open,low-power, wide-area network (LPWAN) protocol built on top of LoRa.
+Compatible with but decoupled from the Internet.
+Primarily an L2 protocol, it handles media access control (MAC), device classes (A, B, C), adaptive data rates (ADR), device addressing (DevAddr), and network-level AES-128 encryption.</p>
+
+<p>It defines how devices talk to gateways, how data is routed to servers, and how security (encryption) is handled. It uses a &quot;star-of-stars&quot; topology where end devices talk to gateways, which then forward data to a central network server .</p>
+
+<p>LoraWAN is a Low Power, Wide Area (<strong>LPWA</strong>) networking specification designed to wirelessly connect battery operated <em>things</em> to the internet in regional, national or global networks, and targets key Internet of Things (IoT) requirements such as bi-directional communication, end-to-end security, mobility and localization services.</p>
+
+<p>LoRaWAN operates in unlicensed radio frequency bands and is known for its long-range capabilities (up to 15 km in rural areas), low power consumption, and the ability to connect a large number of devices to a single network. The architecture includes end devices, gateways, network servers, and application servers, enabling a scalable and flexible network for diverse IoT applications.</p>
+
+<h4>LoRaWAN Backend / Gateways | L3</h4>
+
+<p>The <strong>LoRaWAN Network Server</strong> (LNS) provides Internet connectivity;
+handles basic packet routing, deduplication (when multiple gateways hear the same transmission),
+and regional frequency management.
+Once a gateway receives a LoRa packet,
+it wraps it in standard IP/UDP or MQTT (Layers 3–7) to send it over the internet to the cloud.</p>
+
+<p>Used in IoT for for remote asset tracking and monitoring.</p>
+
+<hr>
+
+<h3><a href="https://meshtastic.org/">Meshtastic</a> | L2-L7</h3>
+
+<p>An open-source, decentralized mesh networking <strong>firmware</strong> and app ecosystem for P2P/mesh comms built on LoRa radios.
+Provides off-grid encrypted text messaging, GPS location sharing, and sensor telemetry
+without internet, cell towers, Wi-Fi, or subscription fees.</p>
+
+<p>No cell towers. No internet. Just pure peer-to-peer connectivity.</p>
+
+<p>Android app integrates with Meshtastic devices via Bluetooth</p>
+
+<h4>Meshtastic devices</h4>
+
+<hr>
+
+<h3><a href="https://meshcore.io/">MeshCore</a> | L2-L7</h3>
+
+<p>MeshCore is a simple, secure, off-grid mesh communications system in firmware.
+Build your own low-cost, long-range, encrypted messaging network.</p>
+
+<p>You can still send messages even when WiFi, Cellular, and Starlink are down.</p>
+
+<hr>
+
+<h3><a href="https://www.youtube.com/watch?v=IlS8Cj1tNsA" title="YouTube">MeshCore vs Meshtastic</a></h3>
+
+<p>Both run on the same LoRa hardware, but they are <strong><em>completely incompatible with each other</em></strong>
+and cannot communicate directly. The core difference lies in how messages are relayed:</p>
+
+<ul>
+<li><strong>Meshtastic</strong>
+
+<ul>
+<li>Operates as a <strong><em>flat</em></strong>, dynamic mesh where every device participates equally.</li>
+<li>Lets every node participate in relaying, creating a self-organizing &quot;<strong>crowd network</strong>&quot;.</li>
+<li>Can be setup to act like MeshCore, but default design adapts to follow a <em>moving</em> crowd.</li>
+</ul></li>
+<li><strong>MeshCore</strong>
+
+<ul>
+<li>Has a <strong><em>structured</em></strong> hierarchy separating handheld users from dedicated infrastructure.</li>
+<li>Allows only dedicated repeaters to relay, building a structured &quot;<strong>backbone network</strong>&quot;.</li>
+</ul></li>
+</ul>
+
+<hr>
+
+<h2>Wi-Fi HaLow</h2>
+
+<p>A Wi-Fi HaLow gateway bridges long-range, low-power IEEE <strong>802.11ah</strong> (sub-1 GHz, typically ~900 MHz in the US) devices with standard IP networks, Ethernet, or 2.4 GHz Wi-Fi.</p>
+
+<p><strong>1 Mbps to 25 Mbps</strong></p>
+
+<p>Most available gateways reach up to roughly 1 km (0.6 miles) line-of-sight with stronger wall and floor penetration than 2.4 GHz or 5 GHz Wi-Fi, typically costing between $69 and $288 depending on features and region.</p>
+
+<p>Used in devices such as long-range security cameras, IoT sensors, USB dongles, wireless bridges/extenders, and industrial hardware.</p>
+
+<p>Can use as repeater if a client is otherwise stranded by low Wi-Fi signal.</p>
+
+<h1>WPAN (<strong>W</strong>ireless <strong>P</strong>ersonal <strong>A</strong>rea <strong>N</strong>etwork) / Low-Power Short-Range Mesh</h1>
+
+<ul>
+<li>Includes: <strong>Zigbee</strong>, <strong>BLE</strong> (<strong>B</strong>luetooth <strong>L</strong>ow <strong>E</strong>nergy), <strong>Thread</strong>, and <strong>Z-Wave</strong>.</li>
+<li>What defines it: Built for <strong>short-range</strong> communication (typically 10 to 100 meters) inside homes or buildings, often relying on <strong>mesh</strong> networking (where devices relay data to each other) to extend coverage rather than long-range radio signals.</li>
+</ul>
+
+<p>Example : MM8108 used as Wi-Fi extender</p>
+
+<pre><code>    [Internet Gateway Router] 
+        │ (Ethernet Cable)
+        ▼
+    [Morse Micro MM-HL1-EXT]  (Set to Access Point / Router Mode)
+        │ (900 MHz Wi-Fi HaLow Wireless Link)
+        ▼
+    [Morse Micro MM-U0-A-US]  (USB 2.0 Dongle)
+        │ (USB Port)
+        ▼
+    [Client Host PC]
+</code></pre>
+
+<!-- 
+
+… ⋮ ︙ - ● – — ™ ® © ± ° ¹ ² ³ ¼ ½ ¾ ÷ × ₽ € ¥ £ ¢ ¤ ♻ ⚐ ⚑ ✪ ❤  \ufe0f
+☢ ☣ ☠ ¦ ¶ § † ‡ ß µ Ø ƒ Δ ☡ ☈ ☧ ☩ ✚ ☨ ☦ ☓ ♰ ♱ ✖  ☘  웃 𝐀𝐏𝐏 🡸 🡺 ➔
+ℹ️ ⚠️ ✅ ⌛ 🚀 🚧 🛠️ 🔧 🔍 🧪 👈 ⚡ ❌ 💡 🔒 📊 📈 🧩 📦 🥇 ✨️ 🔚
+
+# Markdown Cheatsheet
+
+[Markdown Cheatsheet](https://github.com/adam-p/markdown-here/wiki/Markdown-Cheatsheet "Wiki @ GitHub")
+
+# README HyperLink
+
+README ([MD](__PATH__/README.md)|[HTML](__PATH__/README.html)) 
+
+# Bookmark
+
+- Target
+<a name="foo"></a>
+
+- Reference
+[Foo](#foo)
+
+-->
+ 
+    </main>
+
+    <script src="https://sempernow.github.io/refpages/sa/js/base.js"></script>
+    <script>
+        ;(function(o, undefined){
+            'use strict'
+            window.addEventListener('load', () => {
+                ;(() => {})//()
+                ;(() => {})//()
+                ;(() => { // FOO LAB
+                    const log = o.log('foo')
+                        ,main = o.css('MAIN')
+                    log('foo')
+                    o.toDOM(main, '<h1>TEST</h1>')
+                })//()
+            })
+        })( (typeof window !== 'undefined') 
+            && (window[__APP__] = window[__APP__] || {})
+                || (typeof global !== 'undefined') 
+                    && (global[__APP__] = global[__APP__] || {})
+        );
+    </script>
+</body>
+</html>

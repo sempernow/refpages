@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <title>AWS.AMI.Packer.vs.EC2-Image-Builder</title>
+    <link rel="icon" href="https://sempernow.github.io/refpages/sa/favicon.png">
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/normalize.css">
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/main.css">
+    <!--
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/dev.css">
+    -->
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/hljs.github.min.css">
+    <style>
+
+    </style>
+    <script src="https://sempernow.github.io/refpages/sa/js/hl.min.js"></script>
+    <script>hljs.highlightAll()</script>
+</head>
+<body>
+    <main>
+        <h1>AMI Creation : Packer vs. EC2 Image Builder</h1>
+
+<p>Custom AMIs do not have to be created imperatively. You are not forced to manually log into an EC2 instance, install software, and click &quot;Create Image&quot; in the console. [1, 2, 3, 4, 5]
+While it is true that an AMI is fundamentally a virtual machine snapshot, the industry has evolved powerful, code-driven tools to build them. Interestingly, even a Dockerfile is inherently imperative—it executes sequential RUN steps one after another to mutate a filesystem state. [6, 7, 8, 9, 10]
+If you want a &quot;Dockerfile equivalent&quot; for AMIs where you define your image as code in a Git repository, you have two dominant, industry-standard options: [11]</p>
+
+<h2>Option 1: HashiCorp Packer (The Multi-Cloud Native) [11]</h2>
+
+<p><a href="https://developer.hashicorp.com/packer/integrations/hashicorp/amazon">HashiCorp Packer</a> is the most popular open-source tool for building AMIs from a single source configuration file. It works by using templates written in HCL (HashiCorp Configuration Language) or JSON. [12, 13, 14]
+How it mimics a Dockerfile:
+Packer spins up a temporary EC2 instance automatically, runs a sequential list of scripts or installation steps (called Provisioners), shuts down the instance, registers the custom AMI, and deletes the temporary resources. [15, 16]</p>
+
+<h3>Example Packer Blueprint (<code>ami.pkr.hcl</code>):</h3>
+
+<pre><code class="language-hcl">packer {
+  required_plugins {
+    amazon = {
+      version = &quot;&gt;= 1.0.0&quot;
+      source  = &quot;github.com/hashicorp/amazon&quot;
+    }
+  }
+}
+
+# 1. DEFINE BASE IMAGE &amp; HW CONSTRAINTS (Equivalent to FROM ubuntu:22.04)
+source &quot;amazon-ebs&quot; &quot;ubuntu&quot; {
+  ami_name      = &quot;my-custom-ami-{{timestamp}}&quot;
+  instance_type = &quot;t3.micro&quot;
+  region        = &quot;us-east-1&quot;
+  source_ami    = &quot;ami-0c7217cdde317cfec&quot; # Base Ubuntu AMI
+  ssh_username  = &quot;ubuntu&quot;
+}
+
+# 2. RUN BUILD STEPS (Equivalent to RUN apt-get install ...)
+build {
+  sources = [&quot;source.amazon-ebs.ubuntu&quot;]
+
+  # Run inline shell commands
+  provisioner &quot;shell&quot; {
+    inline = [
+      &quot;sudo apt-get update&quot;,
+      &quot;sudo apt-get install -y nginx nodejs&quot;,
+    ]
+  }
+
+  # Copy files directly into the image (Equivalent to COPY)
+  provisioner &quot;file&quot; {
+    source      = &quot;app.conf&quot;
+    destination = &quot;/etc/nginx/conf.d/app.conf&quot;
+  }
+}
+</code></pre>
+
+<h2>Option 2: AWS EC2 Image Builder (The Cloud-Native Native) [17]</h2>
+
+<p>If you prefer a native AWS service, <a href="https://docs.aws.amazon.com/imagebuilder/latest/userguide/manage-components.html">EC2 Image Builder</a> automates the entire creation pipeline. Instead of custom scripts, it relies on declarative YAML Component Documents that define the exact build phases. [18, 19, 20, 21]</p>
+
+<h3>Example EC2 Image Builder Document (<code>component.yaml</code>):</h3>
+
+<pre><code class="language-yaml">name: 'InstallWebStack'
+description: 'Installs Nginx and configures system parameters'schemaVersion: '1.0'
+phases:
+  - name: build
+    steps:
+      - name: UpdateOS
+        action: UpdateOS # Built-in managed module
+      - name: InstallPackages
+        action: ExecuteBash
+        inputs:
+          commands:
+            - apt-get update
+            - apt-get install -y nginx
+
+</code></pre>
+
+<p><a href="https://aws.amazon.com/">AWS</a> links this YAML file into an Image Pipeline, which automatically creates, tests, and distributes your AMI across multiple regions on a schedule or via CI/CD triggers. [20, 22, 23, 24, 25]</p>
+
+<h2>Key Structural Differences</h2>
+
+<table>
+<thead>
+<tr>
+<th>Concept [6, 13, 15, 16, 18, 19, 26, 27]</th>
+<th>Docker</th>
+<th>Packer (AMI)</th>
+<th>EC2 Image Builder (AMI)</th>
+</tr>
+</thead>
+
+<tbody>
+<tr>
+<td>Blueprint Format</td>
+<td>Dockerfile</td>
+<td>.pkr.hcl</td>
+<td>.yaml Component</td>
+</tr>
+
+<tr>
+<td>Base Definition</td>
+<td>FROM ubuntu:latest</td>
+<td>source_ami = &quot;ami-xxx&quot;</td>
+<td>Parent AMI ARN</td>
+</tr>
+
+<tr>
+<td>Step Execution</td>
+<td>Layers cached locally</td>
+<td>Ephemeral VM execution</td>
+<td>Managed AWS build instance</td>
+</tr>
+
+<tr>
+<td>Output Artifact</td>
+<td>Container Image</td>
+<td>Regional AWS AMI</td>
+<td>Regional AWS AMI</td>
+</tr>
+</tbody>
+</table>
+
+<p>[1] <a href="https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/using-features.customenv.html">https://docs.aws.amazon.com</a>
+[2] <a href="https://stackoverflow.com/questions/68960996/how-to-create-aws-ami-from-set-of-instructions-script-like-dockerfile">https://stackoverflow.com</a>
+[3] <a href="https://aviatrix.ai/learn-center/glossary/ami/">https://aviatrix.ai</a>
+[4] <a href="https://builder.aws.com/content/2dERgtZDJtZb6dKBSCGHre3TLZA/guide-to-creating-custom-machine-images-on-aws">https://builder.aws.com</a>
+[5] <a href="https://enterprise.arcgis.com/en/server/10.3/cloud/amazon/create-your-own-ami.htm">https://enterprise.arcgis.com</a>
+[6] <a href="https://pavolkutaj.medium.com/explaining-the-difference-between-amazon-machine-image-ami-and-docker-image-914ed858822b">https://pavolkutaj.medium.com</a>
+[7] <a href="https://news.ycombinator.com/item?id=18529201">https://news.ycombinator.com</a>
+[8] <a href="https://pavolkutaj.medium.com/explaining-the-difference-between-amazon-machine-image-ami-and-docker-image-914ed858822b">https://pavolkutaj.medium.com</a>
+[9] <a href="https://serverspace.us/support/help/what-is-a-dockerfile-and-how-do-i-write-one/">https://serverspace.us</a>
+[10] <a href="https://devtron.ai/blog/dockerfile-vs-buildpacks-which-one-to-choose/">https://devtron.ai</a>
+[11] <a href="https://dev.to/engabelal/building-golden-amis-with-hashicorp-packer-from-15-minutes-to-60-seconds-24c">https://dev.to</a>
+[12] <a href="https://developer.hashicorp.com/packer/integrations/hashicorp/amazon">https://developer.hashicorp.com</a>
+[13] <a href="https://dev.to/aws-builders/creating-a-custom-amazon-machine-image-ami-with-hashicorp-packer-on-aws-2ig2">https://dev.to</a>
+[14] <a href="https://www.tothenew.com/blog/packer-alternative-ec2-image-builder/">https://www.tothenew.com</a>
+[15] <a href="https://www.youtube.com/watch?v=Nfqwbiakxgw&amp;t=1">https://www.youtube.com</a>
+[16] <a href="https://medium.com/@delight.verse01/building-production-ready-aws-amis-with-packer-a-complete-guide-b112e9eee91d">https://medium.com</a>
+[17] <a href="https://dev.to/francotel/automate-ami-builds-with-packer-ec2-image-builder-3p70">https://dev.to</a>
+[18] <a href="https://docs.aws.amazon.com/imagebuilder/latest/userguide/create-component-yaml.html">https://docs.aws.amazon.com</a>
+[19] <a href="https://docs.aws.amazon.com/imagebuilder/latest/userguide/manage-components.html">https://docs.aws.amazon.com</a>
+[20] <a href="https://docs.aws.amazon.com/imagebuilder/latest/userguide/image-workflow-create-document.html">https://docs.aws.amazon.com</a>
+[21] <a href="https://medium.com/@khushig2603/building-custom-images-with-ec2-image-builder-4d8d9f22ed5d">https://medium.com</a>
+[22] <a href="https://homan13.medium.com/getting-started-with-ec2-image-builder-lets-build-an-ami-pipeline-5e19cc1474df">https://homan13.medium.com</a>
+[23] <a href="https://medium.com/@repobaby/the-biggest-lesson-i-learned-about-ec2-amis-and-patching-3352d5d6662e">https://medium.com</a>
+[24] <a href="https://awsinsider.net/articles/2025/08/01/using-ec2-image-builder-to-simplify-the-gold-ami-creation-process-part-1.aspx">https://awsinsider.net</a>
+[25] <a href="https://www.tothenew.com/blog/packer-alternative-ec2-image-builder/">https://www.tothenew.com</a>
+[26] <a href="https://docs.aws.amazon.com/marketplace/latest/userguide/ec2-ib-component-products.html">https://docs.aws.amazon.com</a>
+[27] <a href="https://aws.amazon.com/blogs/mt/migrating-from-hashicorp-packer-to-ec2-image-builder/">https://aws.amazon.com</a></p>
+
+<hr>
+
+<!-- 
+
+… ⋮ ︙ • ● – — ™ ® © ± ° ¹ ² ³ ¼ ½ ¾ ÷ × ₽ € ¥ £ ¢ ¤ ♻ ⚐ ⚑ ✪ ❤  \ufe0f
+☢ ☣ ☠ ¦ ¶ § † ‡ ß µ Ø ƒ Δ ☡ ☈ ☧ ☩ ✚ ☨ ☦ ☓ ♰ ♱ ✖  ☘  웃 𝐀𝐏𝐏 🡸 🡺 ➔
+ℹ️ ⚠️ ✅ ⌛ 🚀 🚧 🛠️ 🔧 🔍 🧪 👈 ⚡ ❌ 💡 🔒 📊 📈 🧩 📦 🥇 ✨️ 🔚
+
+# Markdown Cheatsheet
+
+[Markdown Cheatsheet](https://github.com/adam-p/markdown-here/wiki/Markdown-Cheatsheet "Wiki @ GitHub")
+
+# README HyperLink
+
+README ([MD](__PATH__/README.md)|[HTML](__PATH__/README.html)) 
+
+# Bookmark
+
+- Target
+<a name="foo"></a>
+
+- Reference
+[Foo](#foo)
+
+-->
+ 
+    </main>
+
+    <script src="https://sempernow.github.io/refpages/sa/js/base.js"></script>
+    <script>
+        ;(function(o, undefined){
+            'use strict'
+            window.addEventListener('load', () => {
+                ;(() => {})//()
+                ;(() => {})//()
+                ;(() => { // FOO LAB
+                    const log = o.log('foo')
+                        ,main = o.css('MAIN')
+                    log('foo')
+                    o.toDOM(main, '<h1>TEST</h1>')
+                })//()
+            })
+        })( (typeof window !== 'undefined') 
+            && (window[__APP__] = window[__APP__] || {})
+                || (typeof global !== 'undefined') 
+                    && (global[__APP__] = global[__APP__] || {})
+        );
+    </script>
+</body>
+</html>

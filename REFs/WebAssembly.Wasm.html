@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <title>WebAssembly.Wasm</title>
+    <link rel="icon" href="https://sempernow.github.io/refpages/sa/favicon.png">
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/normalize.css">
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/main.css">
+    <!--
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/dev.css">
+    -->
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/hljs.github.min.css">
+    <style>
+
+    </style>
+    <script src="https://sempernow.github.io/refpages/sa/js/hl.min.js"></script>
+    <script>hljs.highlightAll()</script>
+</head>
+<body>
+    <main>
+        <h1><a href="https://wasi.dev/">WASI</a> vs <a href="https://wasmcloud.com/">wasmCloud</a></h1>
+
+<p>WASI is a core component of WebAssembly tools; a low-level system standard that lets WebAssembly safely talk to operating systems, while wasmCloud is a higher-level cloud platform that uses those standards to run distributed applications across servers and Kubernetes. They are not competing choices; rather, wasmCloud uses WASI as a foundational layer to build and connect components.</p>
+
+<h2>What is WASI?</h2>
+
+<ul>
+<li>System interface: Stands for <strong>W</strong>eb<strong>A</strong>ssembly <strong>S</strong>ystem <strong>I</strong>nterface.</li>
+<li>Low-level access: Gives Wasm code safe access to basic resources like files, clocks, random numbers, and network sockets.</li>
+<li>Standardized: Acts as an open standard so compiled code can run outside web browsers on any compliant host.</li>
+<li>Focus: Portability and security for raw binary execution. [1, 4]<br></li>
+</ul>
+
+<h2>What is wasmCloud?</h2>
+
+<ul>
+<li>Cloud platform: A CNCF-incubating runtime for building and orchestrating microservices and applications.</li>
+<li>Orchestration layer: Functions for Wasm components much like Kubernetes does for containers.</li>
+<li>Built on standards: Runs portable Wasm components that target standard interfaces like WASI (such as  and ).</li>
+<li>Focus: Distributed coordination, security policies (deny-by-default), and pluggable capabilities like key-value stores and messaging. [2, 3, 4, 5]<br></li>
+</ul>
+
+<h2>Key Differences</h2>
+
+<table>
+<thead>
+<tr>
+<th>Feature</th>
+<th>WASI</th>
+<th>wasmCloud</th>
+</tr>
+</thead>
+
+<tbody>
+<tr>
+<td>Layer</td>
+<td>Low-level system API</td>
+<td>High-level orchestration platform</td>
+</tr>
+
+<tr>
+<td>Purpose</td>
+<td>Standardizes file, network, and clock access for Wasm</td>
+<td>Manages, scales, and links microservices across clouds</td>
+</tr>
+
+<tr>
+<td>Dependency</td>
+<td>Standalone specification</td>
+<td>Uses WASI internally to execute standard components</td>
+</tr>
+</tbody>
+</table>
+
+<hr>
+
+<h1>wasmCloud Platform</h1>
+
+<p>wasmCloud was specifically designed to break out of the limitations of a single Kubernetes control plane.
+However, the way it does this has changed significantly with its v2 architecture.</p>
+
+<h3>🧭 The v1 Approach: A Distributed Lattice</h3>
+
+<p>In its v1 architecture, wasmCloud created a &quot;lattice&quot; – an application layer network built on NATS (a CNCF project) that provided connectivity across diverse environments like edge, different clouds, and on-premise datacenters. This lattice used a &quot;supercluster&quot; pattern to connect multiple NATS clusters, enabling features like load balancing and failover across cluster boundaries.</p>
+
+<p>In this model, challenge areas for Kubernetes such as edge, multi-cluster, and multi-cloud were <strong>first-class use cases</strong> for wasmCloud. The system could scale communication seamlessly across clusters, making the Kubernetes control plane boundaries largely irrelevant for the application itself.</p>
+
+<p>So, the v1 platform is <strong>a distributed mesh</strong>.</p>
+
+<h3>🔄 The v2 Shift: Kubernetes as the Substrate</h3>
+
+<p>The v2 architecture (as of March 2026) represents a major philosophical shift. It <strong>treats Kubernetes as the core substrate</strong>.</p>
+
+<p>This change means that in v2, all desired state is kept within the cluster as Kubernetes custom resources, backed by <code>etcd</code>. No external coordination or cross-cluster state synchronization is required; each cluster operates as an autonomous unit.
+So, wasmCloud
+The official v2 migration guide explicitly notes that this approach to multi-cluster deployments aligns with <strong>Kubernetes' native capabilities</strong>, emphasizing management within the boundaries of a single cluster.</p>
+
+<p>This evolution redefines what &quot;distribution&quot; means, shifting from a distributed mesh network to <strong>a federation of autonomous systems</strong>.</p>
+
+<h3>🔑 Key Architectural Differences: v1 vs. v2</h3>
+
+<table>
+<thead>
+<tr>
+<th align="left">Feature</th>
+<th align="left">wasmCloud v1</th>
+<th align="left">wasmCloud v2</th>
+</tr>
+</thead>
+
+<tbody>
+<tr>
+<td align="left"><strong>State Storage</strong></td>
+<td align="left">NATS JetStream KV (host registry, links, configs)</td>
+<td align="left">Kubernetes API + <code>etcd</code> via CRDs</td>
+</tr>
+
+<tr>
+<td align="left"><strong>Multi-Cluster Model</strong></td>
+<td align="left">&quot;Supercluster&quot; pattern with NATS Gateways provides geo-aware communication across clusters</td>
+<td align="left">Aligns with Kubernetes' native multi-cluster management approaches; each cluster is an autonomous unit</td>
+</tr>
+
+<tr>
+<td align="left"><strong>Primary Contract</strong></td>
+<td align="left">OAM YAML manifests (managed by <code>wadm</code>)</td>
+<td align="left">Kubernetes CRDs (like <code>Workload</code>, <code>WorkloadDeployment</code>)</td>
+</tr>
+</tbody>
+</table>
+
+<p>So, while the v1 architecture was a direct attempt to circumvent the limitations of the Kubernetes control plane, the v2 architecture has re-focused on being a first-class citizen <em>within</em> the Kubernetes ecosystem, leveraging its control plane more deeply.</p>
+
+<hr>
+
+<h1>wasmCloud vs <a href="https://www.spinkube.dev/">SpinKube</a></h1>
+
+<p>SpinKube is simpler in concept, but both are installed using Kubernetes Operators and come with their own setup complexity. The key difference lies in how many components you're deploying under the hood.</p>
+
+<blockquote>
+<p>SpinKube: Hyper-efficient serverless on Kubernetes, powered by WebAssembly.</p>
+</blockquote>
+
+<p>Here’s a detailed look at their installation processes and administrative overhead:</p>
+
+<h3>🏗️ Installation Architecture: Operator vs. Platform</h3>
+
+<table>
+<thead>
+<tr>
+<th align="left">Aspect</th>
+<th align="left">SpinKube</th>
+<th align="left">wasmCloud</th>
+</tr>
+</thead>
+
+<tbody>
+<tr>
+<td align="left"><strong>Core Installation</strong></td>
+<td align="left"><strong>A Kubernetes Operator</strong>. The <code>spin-operator</code> manages the lifecycle of <code>SpinApp</code> custom resources.</td>
+<td align="left"><strong>A Kubernetes Operator</strong>. The <code>wasmcloud-operator</code> manages the lifecycle of Wasm workloads via its own CRDs.</td>
+</tr>
+
+<tr>
+<td align="left"><strong>Number of Components</strong></td>
+<td align="left"><strong>Minimal.</strong> You typically install the <code>spin-operator</code> Helm chart, alongside <code>cert-manager</code> and a &quot;runtime-class-manager&quot; to install the Wasm shim on nodes.</td>
+<td align="left"><strong>More Extensive.</strong> The standard installation includes multiple components: the wasmCloud operator, a NATS messaging service, and the <code>wadm</code> (wasmCloud Application Deployment Manager).</td>
+</tr>
+
+<tr>
+<td align="left"><strong>First-Party Tooling</strong></td>
+<td align="left"><strong>Spin CLI (<code>spin</code>).</strong> Used to build apps and generate Kubernetes manifests for deployment.</td>
+<td align="left"><strong>wasmCloud Shell (<code>wash</code>).</strong> Used for building, publishing, and managing components and applications. You also use <code>wash</code> to connect to the cluster's NATS service to interact with the wasmCloud lattice.</td>
+</tr>
+
+<tr>
+<td align="left"><strong>Administrative Overhead</strong></td>
+<td align="left"><strong>Lower.</strong> Setup involves installing a few core components (Helm chart, shim installer). Once set up, deploying an app is similar to a standard Kubernetes deployment.</td>
+<td align="left"><strong>Higher.</strong> Because you're deploying a more complex platform (Operator + NATS + wadm), there are more components to manage, configure, and monitor.</td>
+</tr>
+
+<tr>
+<td align="left"><strong>Operational Flexibility</strong></td>
+<td align="left"><strong>Primarily Kubernetes-Focused.</strong> Designed to run Spin applications as native pods on Kubernetes.</td>
+<td align="left"><strong>More Flexible.</strong> While it runs well on Kubernetes, wasmCloud is designed as a distributed platform. You can run it in multi-cloud, edge, or even as a standalone service.</td>
+</tr>
+</tbody>
+</table>
+
+<h3>🧑‍💻 The Installation Process: Side-by-Side</h3>
+
+<p>While the principles are similar, the commands and steps differ significantly.</p>
+
+<h4>SpinKube Installation</h4>
+
+<p>For SpinKube, the process starts with preparing the cluster:</p>
+
+<pre><code class="language-bash"># 1. Install cert-manager (required for the operator's webhooks)
+kubectl apply -f https://github.com/cert-manager/cert-manager/releases/download/v1.20.0/cert-manager.yaml
+
+# 2. Install the runtime-class-manager to provision Wasm shims on nodes
+helm upgrade --install runtime-class-manager \
+  --namespace runtime-class-manager --create-namespace \
+  --version 0.2.0 \
+  oci://ghcr.io/spinframework/charts/runtime-class-manager
+
+# 3. Apply RuntimeClass and CRDs
+kubectl apply -f https://github.com/spinframework/spin-operator/releases/download/v0.6.1/spin-operator.runtime-class.yaml
+kubectl apply -f https://github.com/spinframework/spin-operator/releases/download/v0.6.1/spin-operator.crds.yaml
+</code></pre>
+
+<p>Then, you install the <code>spin-operator</code> itself:</p>
+
+<pre><code class="language-bash"># 4. Install the Spin Operator with Helm
+helm upgrade --install spin-operator \
+  --namespace spin-operator --create-namespace \
+  --version 0.6.1 \
+  oci://ghcr.io/spinframework/charts/spin-operator
+</code></pre>
+
+<p>After this, you can create a <code>SpinApp</code> resource with <code>kubectl</code>.</p>
+
+<h4>wasmCloud Installation</h4>
+
+<p>For wasmCloud, the setup often involves an &quot;all-in-one&quot; Helm chart that deploys its entire ecosystem:</p>
+
+<pre><code class="language-bash"># 1. Install the wasmCloud platform chart, which includes Operator, NATS, and wadm
+helm upgrade --install \
+  wasmcloud-platform \
+  --namespace wasmcloud --create-namespace \
+  --values https://raw.githubusercontent.com/wasmCloud/wasmcloud/main/charts/wasmcloud-platform/values.yaml \
+  oci://ghcr.io/wasmcloud/charts/wasmcloud-platform \
+  --dependency-update
+</code></pre>
+
+<p>After this, you can manage components and applications using the <code>wash</code> CLI, which connects to the NATS service that's part of the platform.</p>
+
+<h3>🤔 How to Think About It</h3>
+
+<p>In short, <strong>both require an Operator for installation, but they represent different paradigms:</strong></p>
+
+<ul>
+<li><strong>SpinKube</strong> is a <strong>targeted integration</strong>. You deploy a lightweight operator that allows you to run Spin apps directly on Kubernetes. It feels like a lightweight extension to your cluster, focusing on making <code>kubectl</code> the primary interface.</li>
+<li><strong>wasmCloud</strong> is a <strong>platform of its own</strong>. You deploy an entire system (Operator, NATS, wadm) that uses Kubernetes as an infrastructure substrate. The primary operational interface is often the <code>wash</code> CLI and the platform's own concepts, which gives you more power for distributed, heterogeneous environments but comes with more components to manage.</li>
+</ul>
+
+<hr>
+
+<!-- 
+
+… ⋮ ︙ - ● – — ™ ® © ± ° ¹ ² ³ ¼ ½ ¾ ÷ × ₽ € ¥ £ ¢ ¤ ♻ ⚐ ⚑ ✪ ❤  \ufe0f
+☢ ☣ ☠ ¦ ¶ § † ‡ ß µ Ø ƒ Δ ☡ ☈ ☧ ☩ ✚ ☨ ☦ ☓ ♰ ♱ ✖  ☘  웃 𝐀𝐏𝐏 🡸 🡺 ➔
+ℹ️ ⚠️ ✅ ⌛ 🚀 🚧 🛠️ 🔧 🔍 🧪 👈 ⚡ ❌ 💡 🔒 📊 📈 🧩 📦 🥇 ✨️ 🔚
+
+# Markdown Cheatsheet
+
+[Markdown Cheatsheet](https://github.com/adam-p/markdown-here/wiki/Markdown-Cheatsheet "Wiki @ GitHub")
+
+# README HyperLink
+
+README ([MD](__PATH__/README.md)|[HTML](__PATH__/README.html)) 
+
+# Bookmark
+
+- Target
+<a name="foo"></a>
+
+- Reference
+[Foo](#foo)
+
+-->
+ 
+    </main>
+
+    <script src="https://sempernow.github.io/refpages/sa/js/base.js"></script>
+    <script>
+        ;(function(o, undefined){
+            'use strict'
+            window.addEventListener('load', () => {
+                ;(() => {})//()
+                ;(() => {})//()
+                ;(() => { // FOO LAB
+                    const log = o.log('foo')
+                        ,main = o.css('MAIN')
+                    log('foo')
+                    o.toDOM(main, '<h1>TEST</h1>')
+                })//()
+            })
+        })( (typeof window !== 'undefined') 
+            && (window[__APP__] = window[__APP__] || {})
+                || (typeof global !== 'undefined') 
+                    && (global[__APP__] = global[__APP__] || {})
+        );
+    </script>
+</body>
+</html>

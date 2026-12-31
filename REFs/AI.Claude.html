@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <title>AI.Claude</title>
+    <link rel="icon" href="https://sempernow.github.io/refpages/sa/favicon.png">
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/normalize.css">
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/main.css">
+    <!--
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/dev.css">
+    -->
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/hljs.github.min.css">
+    <style>
+
+    </style>
+    <script src="https://sempernow.github.io/refpages/sa/js/hl.min.js"></script>
+    <script>hljs.highlightAll()</script>
+</head>
+<body>
+    <main>
+        <h1><a href="https://code.claude.com/docs/en/overview">Claude Code Docs</a> | <a href="https://github.com/anthropics/claude-cookbooks">Cookbooks</a> | <a href="hhttps://github.com/anthropics/claude-quickstarts">Quickstarts</a> | <a href="https://www.anthropic.com/learn/build-with-claude">Learn/Build</a> | <a href="https://github.com/anthropics/courses">Courses</a></h1>
+
+<p>Two types of accounts:</p>
+
+<h2>Consumer : &quot;<strong>Claude.ai</strong>&quot; Subscription</h2>
+
+<p>AKA <strong>Claude Pro</strong></p>
+
+<p>This is for both web and CLI interfaces (<em>platforms</em>), but not for developing an agentic system around the Anthropic/Claude API. So, all but API access.</p>
+
+<ul>
+<li>Access:
+
+<ul>
+<li>Web chat, mobile app, desktop app
+
+<ul>
+<li>URL: <code>claude.ai</code></li>
+</ul></li>
+<li><code>claude</code> CLI app (Claude Code) - &quot;<strong>recommended</strong>&quot; account
+
+<ul>
+<li>Note the <em>recommended</em> accounts do <em>not</em> have API access.</li>
+</ul></li>
+</ul></li>
+<li>AuthN: Email link</li>
+<li>Cost: $20/mo or <strong>$200/yr</strong></li>
+</ul>
+
+<h2>Developer: &quot;<strong>Claude Developer Platform</strong>&quot; Pay Per Play</h2>
+
+<p>AKA &quot;<strong>Anthropic Console Account</strong>&quot; AKA &quot;<strong>API Plan</strong>&quot;.</p>
+
+<p>This is for developing agentic systems that are clients of the Anthropic/Claude API.</p>
+
+<ul>
+<li>Access:
+
+<ul>
+<li>API</li>
+<li>Claude Console (2 addresses; identical app)
+
+<ul>
+<li>URL: <a href="https://platform.claude.com/dashboard"><code>platform.claude.com</code></a></li>
+<li>URL: <a href="https://console.anthropic.com/dashboard"><code>console.anthropic.com</code></a></li>
+</ul></li>
+<li><code>claude</code> CLI app (Claude Code) - alternative account</li>
+</ul></li>
+<li>AuthN: OAuth2</li>
+<li>Cost: Pay-per-use (based on tokens/API calls)</li>
+</ul>
+
+<p>Reportedly, if API key is set (<code>ANTHROPIC_API_KEY</code>),
+then <code>claude</code> CLI app will use that.</p>
+
+<h2>Install <code>claude</code> CLI</h2>
+
+<p>@ Linux/WSL</p>
+
+<pre><code class="language-bash"># Install
+curl -fsSL https://claude.ai/install.sh | bash
+
+# On fail
+npm uninstall -g @anthropic-ai/claude-code
+rm -rf ~/.npm-global/lib/node_modules/@anthropic-ai/claude-code
+rm -rf ~/.npm-global/lib/node_modules/@anthropic-ai
+hash -d claude
+nvm reinstall v24.1.0
+curl -fsSL https://claude.ai/install.sh | bash
+
+# Verify
+claude --version
+</code></pre>
+
+<h2>Usage</h2>
+
+<h3><a href="https://code.claude.com/docs/en/settings">Configuration</a></h3>
+
+<p>Claude documents <strong>many types</strong> of context (Rule, Prompt, Task, Skill, Context file, etc.). They are semantical/conceptual/organizational aides only. All are consumed by Claude in the same way and for the same purpose; they all provide context.</p>
+
+<p><strong>Add context/prompts by markdown</strong> file(s):</p>
+
+<h3>Context Scope</h3>
+
+<ul>
+<li><strong>User</strong> (all projects): <code>~/.claude/rules</code></li>
+<li><strong>Project</strong>: At project root:
+
+<ul>
+<li><code>CLAUDE.md</code></li>
+<li><code>.claude/rules</code></li>
+</ul></li>
+<li><strong>Session</strong>:
+
+<ul>
+<li><code>claude @/path/to/context.md</code></li>
+</ul></li>
+</ul>
+
+<h3>System Prompt</h3>
+
+<pre><code class="language-bash">claude --system-prompt &quot;...&quot;
+claude --system-prompt-file /path/to/prompt/file
+claude --append-system-prompt &quot;...&quot;
+</code></pre>
+
+<p>The default system prompt (embedded; not a file) has a good reputation. It's heavily tuned around Claude Code's own tools, and most people who replace it outright end up with an agent that edits files clumsily, misuses tools, or forgets conventions. Don't replace it; extend it.</p>
+
+<p>For DevOps work, the gaps aren't in the default prompt. They're about your environment, which it can't know. The usual setup has three layers.</p>
+
+<h4>1. <code>CLAUDE.md</code> for standing context</h4>
+
+<p>This is where most of your value is. Put things the model would otherwise guess wrong:</p>
+
+<p>@ <code>CLAUDE.md</code></p>
+
+<pre><code class="language-markdown"># Environment
+- Target hosts: RHEL 8/9, FIPS mode enabled, STIG-hardened. No non-FIPS crypto
+  (no md5 for security purposes, no custom TLS ciphers outside the approved set).
+- Kubernetes: k0s and kubeadm clusters. Assume air-gapped unless told otherwise;
+  images come from the internal registry, never Docker Hub.
+- CI: GitLab CI. Runners use the Kubernetes executor.
+
+# Rules
+- Never run kubectl/helm against a context unless I've named it this session.
+  Always show `kubectl config current-context` first.
+- Prefer `--dry-run=server`, `helm diff`, and `terraform plan` before any apply.
+- Manifests and Ansible must be idempotent. No `curl | bash`.
+- SELinux stays enforcing. Fix contexts; don't disable it.
+- Don't touch firewalld, sshd_config, or auditd rules without asking.
+</code></pre>
+
+<h4>2. Permission rules for actual safety.</h4>
+
+<p>A prompt is only a request; permissions are enforced. In <code>.claude/settings.json</code>, use <code>deny</code> rules for things like <code>Bash(kubectl delete:*)</code>, <code>Bash(helm uninstall:*)</code>, and <code>Bash(terraform apply:*)</code>, and require approval for anything that touches a live cluster. For anything compliance-sensitive, rely on this layer rather than on wording in <code>CLAUDE.md</code>.</p>
+
+<p><strong>3. Hooks for checks.</strong> A PreToolUse hook can block commands that match a pattern, for example anything with <code>--context=prod</code>. A PostToolUse hook can run <code>yamllint</code>, <code>kubeconform</code>, <code>shellcheck</code>, or <code>ansible-lint</code> after edits. The output goes back to the model, so it fixes its own mistakes.</p>
+
+<p>Use <code>--append-system-prompt</code> only for per-session tweaks, like &quot;this session is read-only investigation.&quot; Replace the whole prompt only if you're building something that isn't really Claude Code, such as a narrow CI bot run with <code>-p</code>.</p>
+
+<hr>
+
+<h3><a href="https://code.claude.com/docs/en/cli-reference">CLI Reference</a></h3>
+
+<p>Agent SDK via CLI</p>
+
+<p>Use at a configured project having <code>CLAUDE.md</code> and such,<br>
+else ad-hoc: &quot;<a href="https://code.claude.com/docs/en/headless">Programmatic AKA Headless Usage</a>&quot;</p>
+
+<pre><code class="language-bash">claude --help
+claude update # to latest version
+
+cd /project/root
+
+# Start session with 
+claude  
+claude --model haiku # opus, sonnet, haiku (most to least expensive)
+
+# System prompt : Is session-scoped : Overrides CLAUDE.md etal
+# - Use markdown if complex, else plaintext.                  
+claude --system-prompt &quot;...&quot;
+claude --system-prompt-file /path/to/prompt/file
+claude --append-system-prompt &quot;...&quot;
+
+# Pre-approve tools
+claude --allowedTools &quot;Bash(git diff *),Bash(git log *),Bash(git status *)&quot;
+
+# Start session in planning mode
+claude --permission-mode plan $name # acceptEdits, bypassPermissions, default, delegate, dontAsk, plan
+# Print response and quit; headless, trusted, one-query mode.
+claude --permission-mode plan -p &quot;$query&quot; --output-format text # --print, -p
+
+# Resume from last session
+claude -p &quot;...&quot; -c # --continue
+
+# Add an MCP server
+claude mcp add # Syntax per remote vs. local
+# Use an MCP server
+claude use $name
+</code></pre>
+
+<p>In-app commands</p>
+
+<pre><code class="language-ini"># Ask side question without interrupting current work
+/btw
+</code></pre>
+
+<p>Examples</p>
+
+<pre><code class="language-bash">claude -p &quot;Look at my staged changes and create an appropriate commit&quot; \
+    --allowedTools &quot;Bash(git diff *),Bash(git log *),Bash(git status *),Bash(git commit *)&quot;
+
+gh pr diff &quot;$1&quot; |claude -p \
+    --append-system-prompt &quot;You are a security engineer. Review for vulnerabilities.&quot; \
+    --output-format json
+
+claude -p &quot;Summarize this project&quot; --output-format json
+
+# Extract structured output
+claude -p &quot;Extract function names from auth.py&quot; \
+    --output-format json \
+    --json-schema '{&quot;type&quot;:&quot;object&quot;,&quot;properties&quot;:{&quot;functions&quot;:{&quot;type&quot;:&quot;array&quot;,&quot;items&quot;:{&quot;type&quot;:&quot;string&quot;}}},&quot;required&quot;:[&quot;functions&quot;]}' \
+    |jq '.structured_output'
+</code></pre>
+
+<p><strong>In-app Shortcuts</strong></p>
+
+<pre><code class="language-bash">&gt; /
+</code></pre>
+
+<ul>
+<li><strong>Dropdown menu</strong> select</li>
+</ul>
+
+<h3><code>coderabbit review --agent</code></h3>
+
+<p>Prompt at a <code>claude</code> session:</p>
+
+<pre><code class="language-plaintext">&gt; Make a full review of this project's latest changes using coderabbit review --agent and then take the feedback from coderabbit to implement solutions to the issues it found.
+</code></pre>
+
+<ul>
+<li>Reference : <a href="https://www.coderabbit.ai/"><strong><code>coderabbit.ai</code></strong></a></li>
+</ul>
+
+<h2><a href="https://platform.claude.com/docs/en/about-claude/models/overview">Models</a></h2>
+
+<p><strong>Declare a model</strong> at session start:</p>
+
+<pre><code class="language-bash">claude --model haiku # Most to least capable: opus, sonnet (default), haiku
+</code></pre>
+
+<p><strong>Change</strong> model or other <strong>configuration</strong> during a session:</p>
+
+<pre><code class="language-bash">&gt; /config
+</code></pre>
+
+<h2><a href="https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompt-generator">Prompt Generator</a> | <a href="https://platform.claude.com/docs/en/resources/prompt-library/library">Prompt Library</a></h2>
+
+<p><strong>Prompt Engineering</strong></p>
+
+<h2>Sub-agents</h2>
+
+<p>Claude automatically spawns specialized sub-agents when tasks match their capabilities:, as it needs them.</p>
+
+<table>
+<thead>
+<tr>
+<th>Agent Type</th>
+<th>I Use It When...</th>
+<th>Example Request</th>
+</tr>
+</thead>
+
+<tbody>
+<tr>
+<td>Explore</td>
+<td>Broad codebase searches, understanding architecture</td>
+<td>&quot;How does authentication work?&quot;</td>
+</tr>
+
+<tr>
+<td>Plan</td>
+<td>Need to design implementation approach before coding</td>
+<td>&quot;Add user authentication&quot;</td>
+</tr>
+
+<tr>
+<td>claude-code-guide</td>
+<td>You ask about Claude Code features or API</td>
+<td>&quot;Can Claude Code use MCP servers?&quot;</td>
+</tr>
+
+<tr>
+<td>general-purpose</td>
+<td>Complex multi-step tasks requiring deep investigation</td>
+<td>&quot;Find and fix all memory leaks&quot;</td>
+</tr>
+</tbody>
+</table>
+
+<p>Subagents are stored as Markdown files with YAML frontmatter in two possible locations:</p>
+
+<table>
+<thead>
+<tr>
+<th>Type</th>
+<th>Location</th>
+<th>Scope</th>
+<th>Priority</th>
+</tr>
+</thead>
+
+<tbody>
+<tr>
+<td>Project subagents</td>
+<td><code>.claude/agents/</code></td>
+<td>Available in current project</td>
+<td>Highest</td>
+</tr>
+
+<tr>
+<td>User subagents</td>
+<td><code>~/.claude/agents/</code></td>
+<td>Available across all projects</td>
+<td>Lower</td>
+</tr>
+</tbody>
+</table>
+
+<p>When subagent names conflict, project-level subagents take precedence over user-level subagents.</p>
+
+<h3>Create</h3>
+
+<pre><code class="language-bash">claude 
+&gt; /agents
+</code></pre>
+
+<ul>
+<li>Select &quot;Create New Agent&quot;</li>
+</ul>
+
+<h3>Use</h3>
+
+<pre><code class="language-bash">&gt; Use the code-reviewer subagent to check my recent changes
+</code></pre>
+
+<h3>Customize</h3>
+
+<pre><code class="language-bash">claude --agents '{
+  &quot;code-reviewer&quot;: {
+    &quot;description&quot;: &quot;Expert code reviewer. Use proactively after code changes.&quot;,
+    &quot;prompt&quot;: &quot;You are a senior code reviewer. Focus on code quality, security, and best practices.&quot;,
+    &quot;tools&quot;: [&quot;Read&quot;, &quot;Grep&quot;, &quot;Glob&quot;, &quot;Bash&quot;],
+    &quot;model&quot;: &quot;sonnet&quot;
+  }
+}'
+</code></pre>
+
+<h2><a href="https://code.claude.com/docs/en/mcp">Add tools via MCP</a></h2>
+
+<p>MCP Servers</p>
+
+<pre><code class="language-bash">claude mcp add ...
+</code></pre>
+
+<p>Scopes:</p>
+
+<ul>
+<li><code>--scope user</code> (default) : Saved to <code>~/.claude.json</code>
+— Persists across all your projects</li>
+<li><code>--scope project</code> : Saved to <code>.mcp.json</code> in current <strong>project root</strong>
+— Persists for that specific project only</li>
+</ul>
+
+<h3><a href="https://github.com/upstash/context7" title="GitHub : upstash/context7">Context7</a> | <a href="https://context7.com/docs/api-guide">API Guide</a></h3>
+
+<p><strong>URLs</strong></p>
+
+<ul>
+<li>MCP: <a href="https://mcp.context7.com/mcp">https://mcp.context7.com/mcp</a></li>
+<li>API: <a href="https://context7.com/api/v2">https://context7.com/api/v2</a></li>
+</ul>
+
+<h4>1.</h4>
+
+<pre><code class="language-bash"># Get list of MCP keys : []{name, workspace, date, expiry, description, secret}
+yq ~/.config/keys.yaml
+
+# Set key
+export CONTEXT7_API_KEY=&quot;$(yq '.[] | select(.name == &quot;context7-key-01&quot;).secret' ~/.config/keys.yaml)&quot;
+
+# Remote
+claude mcp add --transport http context7 https://mcp.context7.com/mcp --header &quot;CONTEXT7_API_KEY: $CONTEXT7_API_KEY&quot;
+
+# Local
+claude mcp add context7 -- npx -y @upstash/context7-mcp --api-key &quot;$CONTEXT7_API_KEY&quot;
+
+# Use
+claude use context7
+</code></pre>
+
+<h3><a href="https://github.com/eyaltoledano/claude-task-master">Taskmaster MCP Server</a></h3>
+
+<p>A task management system AKA project manager for AI-driven development; handles the workflow of a PRD; works with any AI chat.</p>
+
+<pre><code class="language-bash">claude mcp add taskmaster-ai -- npx -y task-master-ai
+</code></pre>
+
+<p>Create a PRD:</p>
+
+<p>.taskmaster/docs/prd.txt</p>
+
+<h3><a href="https://github.com/github/github-mcp-server">GitHub MCP Server</a></h3>
+
+<pre><code class="language-bash">export GITHUB_PAT=&quot;$(yq '.[] | select(.name == &quot;github-pat-01&quot;).secret' keys.yaml)&quot;
+
+# Remote
+claude mcp add --transport http github https://api.githubcopilot.com/mcp -H &quot;Authorization: Bearer $GITHUB_PAT&quot;
+
+# Local
+claude mcp add github -e GITHUB_PERSONAL_ACCESS_TOKEN=&quot;$GITHUB_PAT&quot; -- \
+    docker run -i --rm -e GITHUB_PERSONAL_ACCESS_TOKEN ghcr.io/github/github-mcp-server
+</code></pre>
+
+<h3><a href="https://docs.gitlab.com/user/gitlab_duo/model_context_protocol/mcp_server/">GitLab MCP Server</a> | <a href="https://hub.docker.com/r/mcp/gitlab">Docker Hub</a></h3>
+
+<p><strong>Requires manual approval by in-browser popup</strong></p>
+
+<pre><code class="language-bash">claude mcp add --transport http GitLab https://gitlab.com/api/v4/mcp
+
+</code></pre>
+
+<h2><a href="https://platform.claude.com/docs/en/build-with-claude/embeddings">Embeddings</a></h2>
+
+<h2>Plugins vs. Standalone</h2>
+
+<p><strong>Standalone</strong><br>
+Best for personal workflows, <strong>project-specific</strong> customizations, quick experiments</p>
+
+<ul>
+<li>Useage: <code>/hello</code></li>
+<li>Location: <code>~/.claude/</code><br></li>
+</ul>
+
+<p><strong>Plugins</strong><br>
+Best for sharing with teammates, distributing to community, versioned releases, <strong>reusable across projects</strong></p>
+
+<ul>
+<li>Usage: <code>/plugin-name:hello</code></li>
+<li>Location: <code>.claude-plugin/plugin.json</code></li>
+</ul>
+
+<p><a href="https://code.claude.com/docs/en/discover-plugins">Plugins Marketplace</a></p>
+
+<pre><code class="language-bash">&gt; /plugin install plugin-name@claude-plugins-official
+</code></pre>
+
+<ul>
+<li>Pay to use</li>
+</ul>
+
+<h2><a href="https://platform.claude.com/docs/en/agent-sdk/quickstart">Agent SDK : Build Autonomous Agents</a></h2>
+
+<h2><code>claude</code> CLI AuthN</h2>
+
+<h3>Q:</h3>
+
+<p>Since your API accounts are segregated from your claude CLI accounts,
+how does claude CLI authenticate against its backend knowing it does NOT use the API key?</p>
+
+<h3>A:</h3>
+
+<p>...Based on the search results, here's how Claude Code authenticates when NOT using an API key:</p>
+
+<h4>Claude Code Authentication Method: OAuth 2.0</h4>
+
+<p>When you run <code>claude /login</code> and select option 2 (&quot;Claude app&quot; - for claude.ai subscriptions),
+Claude Code uses <strong>OAuth 2.0 authentication</strong>:</p>
+
+<h5>The Flow:</h5>
+
+<ol>
+<li><strong>You run</strong> <code>claude /login</code> in the terminal</li>
+<li><strong>CLI starts a local web server</strong> on your machine (usually on localhost:8080 or similar)</li>
+<li><strong>Browser opens</strong> automatically to Anthropic's OAuth authorization page</li>
+<li><strong>You authenticate</strong> via the browser using your claude.ai credentials</li>
+<li><strong>OAuth tokens are issued</strong>:
+
+<ul>
+<li>Access token (e.g., <code>sk-ant-oat01-...</code>)</li>
+<li>Refresh token (e.g., <code>sk-ant-ort01-...</code>)</li>
+<li>Expiration timestamp</li>
+</ul></li>
+<li><strong>Tokens are stored securely</strong>:
+
+<ul>
+<li><strong>macOS</strong>: In the encrypted macOS Keychain</li>
+<li><strong>Linux</strong>: In <strong><code>~/.claude/.credentials.json</code></strong></li>
+<li><strong>Windows</strong>: In encrypted credential storage</li>
+</ul></li>
+</ol>
+
+<h5>Credentials File Structure:</h5>
+
+<pre><code class="language-json">{
+  &quot;claudeAiOauth&quot;: {
+    &quot;accessToken&quot;: &quot;sk-ant-oat01-...&quot;,
+    &quot;refreshToken&quot;: &quot;sk-ant-ort01-...&quot;,
+    &quot;expiresAt&quot;: 1748658860401,
+    &quot;scopes&quot;: [&quot;user:inference&quot;, &quot;user:profile&quot;]
+  }
+}
+</code></pre>
+
+<h5>Key Points:</h5>
+
+<ul>
+<li><strong>Completely separate from API keys</strong> - OAuth tokens authenticate against your claude.ai subscription, not the console.anthropic.com API</li>
+<li><strong>Automatic token refresh</strong> - The CLI automatically refreshes expired access tokens using the refresh token</li>
+<li><strong>Secure storage</strong> - Uses OS-level credential storage (Keychain on macOS, etc.)</li>
+<li><strong>Session-based</strong> - These tokens link your CLI session to your claude.ai account and subscription tier</li>
+</ul>
+
+<p>This is why the two systems are segregated - API authentication uses API keys (<code>sk-ant-api03-...</code>), while subscription authentication uses OAuth tokens (<code>sk-ant-oat01-...</code>).</p>
+
+<h2>Call API (<code>api.anthropic.com</code>) using <code>curl</code> : <a href="api-call.sh"><code>api-call.sh</code></a></h2>
+
+<p>Fixed after signing up to the pay-per-use account at <code>console.anthropic.com</code> .
+<del>This is failing</del> because the API scheme requires a &quot;console&quot; account (pay-as-you-go),
+though their site has claude.ai account &quot;recommended&quot; instead.</p>
+
+<pre><code class="language-bash">export ANTHROPIC_API_KEY=&quot;$(yq '.[] |select(.name == &quot;anthropic-key-01&quot;).secret' keys.yaml)&quot;
+curl -s https://api.anthropic.com/v1/messages ... 
+</code></pre>
+
+<ul>
+<li><p>See <a href="api-call.sh"><code>api-call.sh</code></a></p>
+
+<pre><code class="language-bash">bash api-call.sh
+</code></pre></li>
+
+<li><p>Response:</p>
+
+<ul>
+<li>On fail: <a href="api-call.1.json"><code>api-call.1.json</code></a> :  &quot;<code>Your credit balance is too low ...</code>&quot;</li>
+<li>On success: <a href="api-call.2.json"><code>api-call.2.json</code></a></li>
+</ul></li>
+</ul>
+
+<hr>
+ 
+    </main>
+
+    <script src="https://sempernow.github.io/refpages/sa/js/base.js"></script>
+    <script>
+        ;(function(o, undefined){
+            'use strict'
+            window.addEventListener('load', () => {
+                ;(() => {})//()
+                ;(() => {})//()
+                ;(() => { // FOO LAB
+                    const log = o.log('foo')
+                        ,main = o.css('MAIN')
+                    log('foo')
+                    o.toDOM(main, '<h1>TEST</h1>')
+                })//()
+            })
+        })( (typeof window !== 'undefined') 
+            && (window[__APP__] = window[__APP__] || {})
+                || (typeof global !== 'undefined') 
+                    && (global[__APP__] = global[__APP__] || {})
+        );
+    </script>
+</body>
+</html>

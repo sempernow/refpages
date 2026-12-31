@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <title>NetFlow</title>
+    <link rel="icon" href="https://sempernow.github.io/refpages/sa/favicon.png">
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/normalize.css">
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/main.css">
+    <!--
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/dev.css">
+    -->
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/hljs.github.min.css">
+    <style>
+
+    </style>
+    <script src="https://sempernow.github.io/refpages/sa/js/hl.min.js"></script>
+    <script>hljs.highlightAll()</script>
+</head>
+<body>
+    <main>
+        <h1><a href="https://en.wikipedia.org/wiki/NetFlow">NetFlow</a> on RHEL</h1>
+
+<h2>Q:</h2>
+
+<p>Can we leverage NetFlow using open source tools on RHEL 8</p>
+
+<h2>A:</h2>
+
+<p>Yes, you can leverage NetFlow on RHEL 8 using several mature open-source tools.
+These tools allow you to collect, store, and visualize network traffic data without licensing fees.</p>
+
+<p>Popular Open-Source NetFlow Tools for RHEL 8</p>
+
+<ul>
+<li><code>ntopng</code>: A high-speed web-based traffic analyzer. It can capture data from local interfaces or act as a collector for remote NetFlow/IPFIX exporters.
+
+<ul>
+<li>Installation: You can add the official ntop repository to <code>/etc/yum.repos.d/</code> and install via dnf install <code>ntopng</code>.</li>
+</ul></li>
+<li><code>nfdump</code> &amp; <code>NfSen</code>: A powerful command-line toolset (nfdump) for capturing and processing flows, paired with a web frontend (NfSen) for visualization.
+
+<ul>
+<li>Best for: Long-term historical data storage and detailed forensic analysis.</li>
+</ul></li>
+<li><code>SiLK</code> (System for Internet-Level Knowledge): Developed by Carnegie Mellon’s CERT, it is designed for high-performance collection and analysis of network flow data in large-scale environments.</li>
+<li><code>softflowd</code>: A lightweight software-based NetFlow exporter. If you want a RHEL 8 server to generate NetFlow data about its own traffic to send elsewhere, this is the standard tool.
+
+<ul>
+<li>Installation: Available via the EPEL repository using dnf install softflowd.</li>
+</ul></li>
+<li><code>ElastiFlow</code>: Leverages the Elastic Stack (Elasticsearch and Kibana)
+to provide advanced, modern dashboards for flow data visualization.</li>
+</ul>
+
+<p>Quick Setup Steps for RHEL 8</p>
+
+<ol>
+<li><p>Enable EPEL Repository: Many open-source network tools are hosted in the Extra Packages for Enterprise Linux (EPEL) repository.</p>
+
+<pre><code class="language-bash">sudo dnf install https://dl.fedoraproject.org
+</code></pre></li>
+
+<li><p>Configure Firewall: You must allow the specific UDP port (usually <code>2055</code> or <code>9995</code>) used by your NetFlow exporters.</p>
+
+<pre><code class="language-bash">sudo firewall-cmd --add-port=2055/udp --permanent
+sudo firewall-cmd --reload
+</code></pre></li>
+
+<li><p>Install a Collector: For a quick web-based dashboard, installing <code>ntopng</code> is often the easiest entry point.</p></li>
+</ol>
+
+<hr>
+
+<!-- 
+
+… ⋮ ︙ • ● – — ™ ® © ± ° ¹ ² ³ ¼ ½ ¾ ÷ × ₽ € ¥ £ ¢ ¤ ♻ ⚐ ⚑ ✪ ❤  \ufe0f
+☢ ☣ ☠ ¦ ¶ § † ‡ ß µ Ø ƒ Δ ☡ ☈ ☧ ☩ ✚ ☨ ☦ ☓ ♰ ♱ ✖  ☘  웃 𝐀𝐏𝐏 🡸 🡺 ➔
+ℹ️ ⚠️ ✅ ⌛ 🚀 🚧 🛠️ 🔧 🔍 🧪 👈 ⚡ ❌ 💡 🔒 📊 📈 🧩 📦 🥇 ✨️ 🔚
+
+# Markdown Cheatsheet
+
+[Markdown Cheatsheet](https://github.com/adam-p/markdown-here/wiki/Markdown-Cheatsheet "Wiki @ GitHub")
+
+# README HyperLink
+
+README ([MD](__PATH__/README.md)|[HTML](__PATH__/README.html)) 
+
+# Bookmark
+
+- Target
+<a name="foo"></a>
+
+- Reference
+[Foo](#foo)
+
+-->
+ 
+    </main>
+
+    <script src="https://sempernow.github.io/refpages/sa/js/base.js"></script>
+    <script>
+        ;(function(o, undefined){
+            'use strict'
+            window.addEventListener('load', () => {
+                ;(() => {})//()
+                ;(() => {})//()
+                ;(() => { // FOO LAB
+                    const log = o.log('foo')
+                        ,main = o.css('MAIN')
+                    log('foo')
+                    o.toDOM(main, '<h1>TEST</h1>')
+                })//()
+            })
+        })( (typeof window !== 'undefined') 
+            && (window[__APP__] = window[__APP__] || {})
+                || (typeof global !== 'undefined') 
+                    && (global[__APP__] = global[__APP__] || {})
+        );
+    </script>
+</body>
+</html>

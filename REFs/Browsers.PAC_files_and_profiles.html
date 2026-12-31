@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <title>Browsers.PAC_files_and_profiles</title>
+    <link rel="icon" href="https://sempernow.github.io/refpages/sa/favicon.png">
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/normalize.css">
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/main.css">
+    <!--
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/dev.css">
+    -->
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/hljs.github.min.css">
+    <style>
+
+    </style>
+    <script src="https://sempernow.github.io/refpages/sa/js/hl.min.js"></script>
+    <script>hljs.highlightAll()</script>
+</head>
+<body>
+    <main>
+        <h1>PAC (<strong>P</strong>roxy <strong>A</strong>uto-<strong>C</strong>onfiguration) Files and Browser Profiles</h1>
+
+<p>Both Chrome and Edge support PAC files,
+but they handle the configuration a bit differently than Firefox.</p>
+
+<h2>Chrome: Relies on System Settings</h2>
+
+<p>Chrome does not have its own built-in PAC file configuration interface. Instead, it inherits proxy settings from the operating system.</p>
+
+<ul>
+<li>How to set it up: You configure the PAC file URL in your OS network settings (Windows, macOS, etc.). Once set, Chrome will use that PAC file automatically.</li>
+<li>For Enterprise: Administrators can deploy PAC settings to managed browsers directly via the Google Admin console.</li>
+</ul>
+
+<h2>Edge: Relies on System Settings (with Enterprise Overrides)</h2>
+
+<p>Edge behaves similarly to Chrome on desktop—it uses the system-level proxy settings by default.</p>
+
+<ul>
+<li>For IT Admins: Edge offers a dedicated policy called <code>ProxySettings</code>. This allows administrators to push a specific PAC URL (<code>ProxyPacUrl</code>) to managed devices, bypassing the need to configure the OS manually.</li>
+<li>For iOS: Interestingly, Edge on iOS has its own separate policy (<code>EdgeProxyPacUrl</code>) to configure a PAC file specifically for that platform.</li>
+</ul>
+
+<h2>💡 Key Takeaway</h2>
+
+<p>If you want to set this up on a personal computer, you generally just need to enter the PAC URL in your Windows or macOS proxy settings, and both Chrome and Edge will pick it up.</p>
+
+<hr>
+
+<h2>🔍 Firefox: True Per-User Override</h2>
+
+<p>Firefox's proxy settings, including the PAC URL, are stored in your user profile (<code>about:config</code> or the Connection Settings dialog). This means you can set a PAC file specifically for your user account, and it persists independently of other users on the same machine. You can even use a local file path like <code>file:///...</code> for the PAC file.</p>
+
+<blockquote>
+<p>Chrome &amp; Edge: Per-Profile, but Not Freely Per-User</p>
+</blockquote>
+
+<ul>
+<li>Chrome and Edge do support per-profile proxy settings, but not in the way Firefox does:
+Chrome: Proxy settings are global per Chrome instance (essentially per profile). You can't set a PAC URL for just one user profile through the normal UI; it reads from the system-level proxy settings. The <code>--proxy-pac-url</code> command-line flag works, but it applies to the entire browser instance launched with that flag, not to a specific user within it.</li>
+<li>Edge: Similar situation. The <code>ProxySettings</code> policy is marked as &quot;Per Profile: Yes&quot;, meaning enterprise admins can apply different proxy policies to different Edge profiles. However, for a regular user on a personal machine, Edge also inherits from the system proxy settings by default.</li>
+</ul>
+
+<h3>💡 The Key Distinction</h3>
+
+<table>
+<thead>
+<tr>
+<th>Browser</th>
+<th>How You Set a PAC URL</th>
+<th>Per-User (Unmanaged)?</th>
+</tr>
+</thead>
+
+<tbody>
+<tr>
+<td>Firefox</td>
+<td>Built-in UI (<code>about:config</code> / Settings)</td>
+<td>✅ Yes — stored in profile</td>
+</tr>
+
+<tr>
+<td>Chrome</td>
+<td>System settings or <code>--proxy-pac-url</code> flag</td>
+<td>❌ No — system-wide or instance-wide</td>
+</tr>
+
+<tr>
+<td>Edge</td>
+<td>System settings or Enterprise Policy</td>
+<td>⚠️ Only via policy (per-profile)</td>
+</tr>
+</tbody>
+</table>
+
+<p>So while Firefox gives you a native, per-user setting for a PAC URL, Chrome and Edge rely on the operating system's proxy configuration or administrator-deployed policies. You can't simply open a settings menu in Chrome or Edge and enter a PAC URL just for your user account.</p>
+
+<hr>
+
+<h2>Browser Profiles</h2>
+
+<ul>
+<li>Chrome creates a Default profile automatically on first launch. You just never had to name it or think about it. Everything—bookmarks, history, cookies, extensions, saved passwords—lives in that profile.
+
+<ul>
+<li>Default location (Windows): <code>%LOCALAPPDATA%\Google\Chrome\User Data\Default</code></li>
+<li>Default location (macOS): <code>~/Library/Application Support/Google/Chrome/Default</code></li>
+</ul></li>
+</ul>
+
+<h3>🧩 Why Profiles Are Useful</h3>
+
+<p>The convention pays off when you want separation:</p>
+
+<ul>
+<li>Work vs. personal — different accounts, extensions, and proxy settings</li>
+<li>Different Google accounts — signed in simultaneously in separate windows</li>
+<li>Testing — a clean profile is a fast way to rule out extension or cache issues</li>
+<li>Different proxy/PAC setups — since proxy settings can be scoped per profile via policy</li>
+</ul>
+
+<h3>🔀 How to Add One</h3>
+
+<p>Click your profile icon (top-right) → Add → give it a name and optionally sign in. Chrome opens it in a separate window with its own icon.</p>
+
+<h3>🔗 The Catch (and Why Firefox Still Wins Here)</h3>
+
+<p>Chrome profiles can have per-profile proxy settings, but only through enterprise policy (<code>ProxySettings</code> with Per Profile enabled). For a normal user, there's no UI to set a PAC URL per profile—it still falls back to the system proxy. Firefox, by contrast, lets any user set a PAC URL per profile from the regular Settings UI.
+So the profile convention is real and useful, but for per-user PAC overrides without admin tools, Firefox remains the outlier.</p>
+
+<p>The profiles are all under one location by default, but you can declare a completely separate location for a specific profile if you want to.</p>
+
+<h3>📂 The Default: One Parent Directory, Multiple Subfolders</h3>
+
+<p>Chrome has a main &quot;User Data Directory&quot;. Every profile you create lives as a subfolder inside that single directory.</p>
+
+<ul>
+<li>Parent Location (Windows): <code>%LOCALAPPDATA%\Google\Chrome\User Data</code></li>
+<li>Subfolders: Your first profile is usually <code>Default</code>. Additional profiles get names like <code>Profile 1</code>, <code>Profile 2</code>, etc.</li>
+</ul>
+
+<p>So under the hood, <code>Profile 1</code> isn't really an isolated entity—it's just a folder sitting next to <code>Default</code> inside that main <code>User Data</code> parent.</p>
+
+<h3>🛠️ Overriding for a Separate Location</h3>
+
+<p>If you need physical isolation (like for testing or high-security separation), you can override the parent directory for an entire Chrome instance using a command-line flag:</p>
+
+<pre><code class="language-powershell">chrome.exe --user-data-dir=&quot;C:\Chrome-Profiles\Dev&quot;
+</code></pre>
+
+<p>This creates a whole new set of profile subfolders under your custom path, completely separate from your daily driver.</p>
+
+<p>🔍 How to Check Yours</p>
+
+<p>You can verify exactly where your profiles live:</p>
+
+<ol>
+<li>Go to <code>chrome://version</code></li>
+<li>Look at the &quot;Profile Path&quot; field.</li>
+<li>The &quot;<strong>User Data Dir</strong>&quot; is the parent of that path.</li>
+</ol>
+
+<hr>
+
+<!-- 
+
+… ⋮ ︙ • ● – — ™ ® © ± ° ¹ ² ³ ¼ ½ ¾ ÷ × ₽ € ¥ £ ¢ ¤ ♻ ⚐ ⚑ ✪ ❤  \ufe0f
+☢ ☣ ☠ ¦ ¶ § † ‡ ß µ Ø ƒ Δ ☡ ☈ ☧ ☩ ✚ ☨ ☦ ☓ ♰ ♱ ✖  ☘  웃 𝐀𝐏𝐏 🡸 🡺 ➔
+ℹ️ ⚠️ ✅ ⌛ 🚀 🚧 🛠️ 🔧 🔍 🧪 👈 ⚡ ❌ 💡 🔒 📊 📈 🧩 📦 🥇 ✨️ 🔚
+
+# Markdown Cheatsheet
+
+[Markdown Cheatsheet](https://github.com/adam-p/markdown-here/wiki/Markdown-Cheatsheet "Wiki @ GitHub")
+
+# README HyperLink
+
+README ([MD](__PATH__/README.md)|[HTML](__PATH__/README.html)) 
+
+# Bookmark
+
+- Target
+<a name="foo"></a>
+
+- Reference
+[Foo](#foo)
+
+-->
+ 
+    </main>
+
+    <script src="https://sempernow.github.io/refpages/sa/js/base.js"></script>
+    <script>
+        ;(function(o, undefined){
+            'use strict'
+            window.addEventListener('load', () => {
+                ;(() => {})//()
+                ;(() => {})//()
+                ;(() => { // FOO LAB
+                    const log = o.log('foo')
+                        ,main = o.css('MAIN')
+                    log('foo')
+                    o.toDOM(main, '<h1>TEST</h1>')
+                })//()
+            })
+        })( (typeof window !== 'undefined') 
+            && (window[__APP__] = window[__APP__] || {})
+                || (typeof global !== 'undefined') 
+                    && (global[__APP__] = global[__APP__] || {})
+        );
+    </script>
+</body>
+</html>

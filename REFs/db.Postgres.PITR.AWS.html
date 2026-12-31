@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <title>db.Postgres.PITR.AWS</title>
+    <link rel="icon" href="https://sempernow.github.io/refpages/sa/favicon.png">
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/normalize.css">
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/main.css">
+    <!--
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/dev.css">
+    -->
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/hljs.github.min.css">
+    <style>
+
+    </style>
+    <script src="https://sempernow.github.io/refpages/sa/js/hl.min.js"></script>
+    <script>hljs.highlightAll()</script>
+</head>
+<body>
+    <main>
+        <h1>PITR backup/recover of PostgreSQL on EC2/EBS</h1>
+
+<h2>Overview</h2>
+
+<p>PostgreSQL Point-in-Time Recovery (PITR) cannot be achieved solely via Amazon EBS snapshots.<br>
+While Amazon EBS snapshots are stored internally on Amazon S3, they are only block-level, point-in-time images.</p>
+
+<p>To achieve a true PITR (restoring to an exact second or specific transaction),
+you must combine a Base Backup with continuous Write-Ahead Log (WAL) archiving.
+The technical breakdown of how these components interact on EC2 explains why snapshots alone are not enough, along with how to properly implement PITR.</p>
+
+<h2>Why EBS Snapshots Alone Fail at PITR</h2>
+
+<ul>
+<li>Snapshot Limitations: An EBS snapshot restores the volume to the exact minute the snapshot was completed. It cannot reconstruct changes that occurred between snapshots (e.g., 20 minutes after your last snapshot).</li>
+<li>Crash-Consistency: If you take an EBS snapshot while PostgreSQL is running, it creates a &quot;crash-consistent&quot; backup. When restored, PostgreSQL treats it like a server recovery from a sudden power outage and replays whatever data happens to be in its local WAL files. [10, 11, 12]<br></li>
+</ul>
+
+<h2>How to Correctly Architect PITR on EC2</h2>
+
+<p>To successfully perform PITR, you need two distinct backup streams:</p>
+
+<pre><code>    [ Continuous WAL Archiving ] ----------&gt; Shipped to S3 Bucket (Every few minutes)
+                                                +
+    [ Base Backup (EBS Snapshot) ] --------&gt; Stored in S3 (Daily/Weekly)
+                                                =
+                                    Allows Exact Point-in-Time Restore
+</code></pre>
+
+<ol>
+<li>The <strong>Base Backup</strong> (Can use EBS Snapshots): You can use an EBS snapshot as your starting base backup instead of running a heavy <code>pg_basebackup</code> command. To do this safely, you must signal PostgreSQL by issuing <code>SELECT pg_log_wal_start()</code> (or use tools that automate file-system freezing), initialize the  Amazon EBS Snapshot, and then run <code>SELECT pg_log_wal_stop();</code>.</li>
+<li>The <strong>Continuous WAL Stream</strong> (Requires S3): You must configure PostgreSQL’s <code>archive_command</code> in your <code>postgresql.conf</code> file to continuously copy completed WAL segments directly to a user-managed Amazon S3 bucket. [15, 16, 17]<br></li>
+</ol>
+
+<h3>The PITR Restore Process</h3>
+
+<p>When a failure occurs and you need to restore to a specific timestamp, the process requires mixing both AWS and PostgreSQL tools:</p>
+
+<ol>
+<li><strong>Provision New Storage</strong>: Create a new EBS volume from your chosen base EBS Snapshot and attach it to your EC2 instance.</li>
+<li><strong>Configure Recovery</strong>: Create a <code>recovery.signal</code> file in your PostgreSQL <code>data</code> directory.</li>
+<li><strong>Point to WALs</strong>: Configure the <code>restore_command</code> in your <code>postgresql.conf</code> to pull the archived WAL files down from your Amazon S3 bucket.</li>
+<li><strong>Set Target Time</strong>: Define your exact target time using <code>recovery_target_time = 'YYYY-MM-DD HH:MM:SS'</code>.</li>
+<li><strong>Start PostgreSQL</strong>: Start the engine. PostgreSQL will read the base data from the snapshot and sequentially play back the WAL logs from S3 up until your target second, successfully completing PITR. [3, 15, 18, 19, 20]<br></li>
+</ol>
+
+<h3>Recommended Automation Tools</h3>
+
+<p>Managing this manually with custom bash scripts can be error-prone. Production environments running PostgreSQL on EC2 typically use dedicated backup utilities to manage both base backups and S3 WAL streaming natively:</p>
+
+<ul>
+<li><strong><code>pgBackRest</code></strong>: Highly optimized for S3. It handles throttling, multi-threaded backup/restore, and seamless WAL streaming.</li>
+<li><strong>PgBarman</strong>: An enterprise backup tool that natively supports cloud storage targets and automates PITR retention policies. [5, 15, 21, 22]<br></li>
+</ul>
+
+<p>[1] <a href="https://simplyblock.io/blog/point-in-time-recovery-for-postgresql-on-kubernetes/">https://simplyblock.io/blog/point-in-time-recovery-for-postgresql-on-kubernetes/</a>
+[2] <a href="https://docs.aws.amazon.com/whitepapers/latest/optimizing-postgresql-on-ec2-using-ebs/postgresql-backups.html">https://docs.aws.amazon.com/whitepapers/latest/optimizing-postgresql-on-ec2-using-ebs/postgresql-backups.html</a>
+[3] <a href="https://n2ws.com/blog/aws-sql-server-backup/how-to-backup-your-aws-cloud-based-postgresql-database">https://n2ws.com/blog/aws-sql-server-backup/how-to-backup-your-aws-cloud-based-postgresql-database</a>
+[4] <a href="https://docs.aws.amazon.com/whitepapers/latest/optimizing-postgresql-on-ec2-using-ebs/ebs-volume-features.html">https://docs.aws.amazon.com/whitepapers/latest/optimizing-postgresql-on-ec2-using-ebs/ebs-volume-features.html</a>
+[5] <a href="https://dev.to/mohhddhassan/postgresql-backups-and-point-in-time-recovery-with-pgbackrest-13gp">https://dev.to/mohhddhassan/postgresql-backups-and-point-in-time-recovery-with-pgbackrest-13gp</a>
+[6] <a href="https://docs.aws.amazon.com/ebs/latest/userguide/ebs-snapshots.html">https://docs.aws.amazon.com/ebs/latest/userguide/ebs-snapshots.html</a>
+[7] <a href="https://aws.amazon.com/blogs/modernizing-with-aws/automating-sql-server-point-in-time-recovery-using-ebs-snapshots/">https://aws.amazon.com/blogs/modernizing-with-aws/automating-sql-server-point-in-time-recovery-using-ebs-snapshots/</a>
+[8] <a href="https://docs.aws.amazon.com/prescriptive-guidance/latest/backup-recovery/restore.html">https://docs.aws.amazon.com/prescriptive-guidance/latest/backup-recovery/restore.html</a>
+[9] <a href="https://serverfault.com/questions/914362/amazon-aws-export-ebs-snapshot-to-external-storage">https://serverfault.com/questions/914362/amazon-aws-export-ebs-snapshot-to-external-storage</a>
+[10] <a href="https://aws.amazon.com/blogs/database/improving-oracle-backup-and-recovery-performance-with-amazon-ebs-multi-volume-crash-consistent-snapshots/">https://aws.amazon.com/blogs/database/improving-oracle-backup-and-recovery-performance-with-amazon-ebs-multi-volume-crash-consistent-snapshots/</a>
+[11] <a href="https://stackoverflow.com/questions/2997969/postgresql-and-amazon-ebs-snapshots">https://stackoverflow.com/questions/2997969/postgresql-and-amazon-ebs-snapshots</a>
+[12] <a href="https://n2ws.com/blog/aws-ebs-snapshot/aws-ebs-snapshots-all-you-need-to-know">https://n2ws.com/blog/aws-ebs-snapshot/aws-ebs-snapshots-all-you-need-to-know</a>
+[13] <a href="https://dev.to/beefedai/incremental-forever-backup-architecture-for-postgresql-569e">https://dev.to/beefedai/incremental-forever-backup-architecture-for-postgresql-569e</a>
+[14] <a href="https://dba.stackexchange.com/questions/68461/postgresql-continuous-archiving-use-snapshot-for-base-backup-on-aws">https://dba.stackexchange.com/questions/68461/postgresql-continuous-archiving-use-snapshot-for-base-backup-on-aws</a>
+[15] <a href="https://stackoverflow.com/questions/21621894/backup-postgresql-database-hosted-on-aws-ec2-without-shutting-down-or-restarting">https://stackoverflow.com/questions/21621894/backup-postgresql-database-hosted-on-aws-ec2-without-shutting-down-or-restarting</a>
+[16] <a href="https://severalnines.com/blog/tips-storing-postgresql-backups-amazon-aws/">https://severalnines.com/blog/tips-storing-postgresql-backups-amazon-aws/</a>
+[17] <a href="https://dev.to/cmucheru/postgres-data-backup-with-continuous-archiving-and-point-in-time-recovery-5ech">https://dev.to/cmucheru/postgres-data-backup-with-continuous-archiving-and-point-in-time-recovery-5ech</a>
+[18] <a href="https://community.spiceworks.com/t/how-to-restore-your-aws-ec2-instance-from-a-snapshot/1012645">https://community.spiceworks.com/t/how-to-restore-your-aws-ec2-instance-from-a-snapshot/1012645</a>
+[19] <a href="https://www.postgresql.org/docs/current/continuous-archiving.html">https://www.postgresql.org/docs/current/continuous-archiving.html</a>
+[20] <a href="https://support.purestorage.com/bundle/m_postgresql/page/Solutions/PostgreSQL/Data_Protection_and_Copy_Data_Management/topics/task/t_point_in_time_recovery_with_continuous_archiving.html">https://support.purestorage.com/bundle/m_postgresql/page/Solutions/PostgreSQL/Data_Protection_and_Copy_Data_Management/topics/task/t_point_in_time_recovery_with_continuous_archiving.html</a>
+[21] <a href="https://www.dbi-services.com/blog/using-pgbackrest-to-backup-your-postgresql-instances-to-a-s3-compatible-storage/">https://www.dbi-services.com/blog/using-pgbackrest-to-backup-your-postgresql-instances-to-a-s3-compatible-storage/</a>
+[22] <a href="https://www.percona.com/blog/postgresql-backup-strategy-enterprise-grade-environment/">https://www.percona.com/blog/postgresql-backup-strategy-enterprise-grade-environment/</a></p>
+
+<hr>
+
+<!-- 
+
+… ⋮ ︙ - ● – — ™ ® © ± ° ¹ ² ³ ¼ ½ ¾ ÷ × ₽ € ¥ £ ¢ ¤ ♻ ⚐ ⚑ ✪ ❤  \ufe0f
+☢ ☣ ☠ ¦ ¶ § † ‡ ß µ Ø ƒ Δ ☡ ☈ ☧ ☩ ✚ ☨ ☦ ☓ ♰ ♱ ✖  ☘  웃 𝐀𝐏𝐏 🡸 🡺 ➔
+ℹ️ ⚠️ ✅ ⌛ 🚀 🚧 🛠️ 🔧 🔍 🧪 👈 ⚡ ❌ 💡 🔒 📊 📈 🧩 📦 🥇 ✨️ 🔚
+
+# Markdown Cheatsheet
+
+[Markdown Cheatsheet](https://github.com/adam-p/markdown-here/wiki/Markdown-Cheatsheet "Wiki @ GitHub")
+
+# README HyperLink
+
+README ([MD](__PATH__/README.md)|[HTML](__PATH__/README.html)) 
+
+# Bookmark
+
+- Target
+<a name="foo"></a>
+
+- Reference
+[Foo](#foo)
+
+-->
+ 
+    </main>
+
+    <script src="https://sempernow.github.io/refpages/sa/js/base.js"></script>
+    <script>
+        ;(function(o, undefined){
+            'use strict'
+            window.addEventListener('load', () => {
+                ;(() => {})//()
+                ;(() => {})//()
+                ;(() => { // FOO LAB
+                    const log = o.log('foo')
+                        ,main = o.css('MAIN')
+                    log('foo')
+                    o.toDOM(main, '<h1>TEST</h1>')
+                })//()
+            })
+        })( (typeof window !== 'undefined') 
+            && (window[__APP__] = window[__APP__] || {})
+                || (typeof global !== 'undefined') 
+                    && (global[__APP__] = global[__APP__] || {})
+        );
+    </script>
+</body>
+</html>

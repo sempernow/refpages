@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <title>Apps.VSCode.CDE</title>
+    <link rel="icon" href="https://sempernow.github.io/refpages/sa/favicon.png">
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/normalize.css">
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/main.css">
+    <!--
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/dev.css">
+    -->
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/hljs.github.min.css">
+    <style>
+
+    </style>
+    <script src="https://sempernow.github.io/refpages/sa/js/hl.min.js"></script>
+    <script>hljs.highlightAll()</script>
+</head>
+<body>
+    <main>
+        <h1>CDE (<strong>C</strong>loud <strong>D</strong>evelopment <strong>E</strong>nvironment) using VSCode</h1>
+
+<p>Containerized/cloud development workspace </p>
+
+<p>AKA </p>
+
+<p>Cloud Development Environment (CDE)</p>
+
+<p>There are several Docker images built for running headless VS Code on a remote server.
+These images fall into two main categories: <strong>community-driven open-source alternatives</strong> (like <code>code-server</code>) and <strong>Microsoft's official VS Code Server</strong>.</p>
+
+<h3>🐳 Popular Headless VS Code Docker Images</h3>
+
+<table>
+<thead>
+<tr>
+<th align="left">Image / Project</th>
+<th align="left">Key Characteristics</th>
+<th align="left">Best For</th>
+</tr>
+</thead>
+
+<tbody>
+<tr>
+<td align="left"><strong><code>codercom/code-server</code></strong></td>
+<td align="left">The most popular community-driven option. It runs a full instance of VS Code on a server, accessible via any web browser . It is MIT-licensed, making it commercially friendly and highly flexible for Docker deployments .</td>
+<td align="left">General purpose remote development; users who want a browser-based experience and are okay with an open-source (Code OSS) foundation.</td>
+</tr>
+
+<tr>
+<td align="left"><strong><code>gitpod/openvscode-server</code></strong></td>
+<td align="left">An upstream, open-source project based on the same architecture used by Gitpod. It runs a server that you access via a browser .</td>
+<td align="left">Users who want a clean, upstream open-source server without the specific modifications of <code>code-server</code>.</td>
+</tr>
+
+<tr>
+<td align="left"><strong><code>lscr.io/linuxserver/openvscode-server</code></strong></td>
+<td align="left">A LinuxServer.io community build of the OpenVSCode Server. It includes LinuxServer's standard features like easy user mapping (PUID/PGID) and regular updates .</td>
+<td align="left">Users already familiar with the LinuxServer.io ecosystem who want consistent container management.</td>
+</tr>
+
+<tr>
+<td align="left"><strong><code>antiantiops/vscode-browser-docker</code></strong></td>
+<td align="left">Runs the <strong>official Microsoft VS Code Server</strong> binary. Its main advantage is retaining full compatibility with proprietary Microsoft extensions, most notably <strong>GitHub Copilot and Copilot Chat</strong> .</td>
+<td align="left">Developers who specifically need official Microsoft extensions (like Copilot) to work in a browser-based IDE.</td>
+</tr>
+</tbody>
+</table>
+
+<h3>💡 Use Cases</h3>
+
+<blockquote>
+<p>Browser-based CDEs do not require a local VS Code client, but CDEs that are designed for local VS Code integration absolutely do. The key is that &quot;CDE&quot; describes the remote environment, but it doesn't dictate how you connect to it. That choice is separate.</p>
+</blockquote>
+
+<p>It's helpful to distinguish between two remote workflows:</p>
+
+<ol>
+<li><strong>Browser-Based Access (<code>code-server</code> style):</strong> You open a web browser and navigate to your server's URL to access a full IDE. This is what most of the images above are designed for. It's <strong><em>completely independent of any local VS Code installation.</em></strong></li>
+<li><strong>Native Remote Development (Dev Containers / Tunnels):</strong> You use your <strong>local VS Code application</strong> (with extensions like &quot;Dev Containers&quot; or &quot;Remote - Tunnels&quot;) to connect to a remote environment. In this case, the Docker image typically contains your development tools and language runtimes, and VS Code installs a lightweight server component into it on-the-fly. Microsoft provides official guidance and templates for this workflow .</li>
+</ol>
+
+<p>If your goal is to use your <strong>local VS Code</strong> to edit code running inside a Docker container, you don't necessarily need a specialized &quot;headless VS Code&quot; image. You would use a standard Docker image (e.g., a <code>python:3.11</code> image) and connect to it using the <strong>Dev Containers</strong> extension .</p>
+
+<h3>How CDEs Support Both Access Methods</h3>
+
+<p>Platforms like <strong>Coder</strong> are built to support both workflows simultaneously. Coder's documentation explicitly states you can connect with either the <strong>desktop client</strong> or <strong>in the browser</strong>.</p>
+
+<ul>
+<li><strong>For local VS Code access:</strong> Coder provides a &quot;VS Code Desktop&quot; button that automatically installs a Remote extension and connects your local VS Code to the workspace. Projects like <strong>Orchard</strong> are also explicitly designed for &quot;VS Code Remote SSH,&quot; meaning you use your local client to connect.</li>
+<li><strong>For browser-only access:</strong> The same Coder workspace can also be accessed via <code>code-server</code> running inside it, allowing you to use a browser instead.</li>
+</ul>
+
+<h3>Why the Distinction Matters</h3>
+
+<p>The confusion comes from mixing up the <em>server</em> and the <em>client</em>.</p>
+
+<ul>
+<li><strong>CDE (the server side):</strong> This is the container, VM, or host running your code and development tools.</li>
+<li><strong>The Client (how you edit):</strong> This is the VS Code interface you interact with. It can be your <strong>local VS Code app</strong> or a <strong>browser tab</strong>.</li>
+</ul>
+
+<p>A CDE platform like <strong>Coder</strong> or <strong>Gitpod</strong> gives you the remote environment. It is agnostic about your client. It can serve a browser-based IDE (like <code>code-server</code>) <em>and</em> provide the hooks for a local VS Code client to connect via SSH or a proprietary extension.</p>
+
+<h3>🔍 How to Choose</h3>
+
+<ul>
+<li><strong>For a browser-based IDE</strong> where you want the most features and commercial flexibility, <strong><code>codercom/code-server</code></strong> is the standard choice .</li>
+<li>If you require <strong>GitHub Copilot or other proprietary Microsoft extensions</strong>, the <strong><code>antiantiops/vscode-browser-docker</code></strong> image is specifically built to address that limitation .</li>
+<li>If you want to use your <strong>local VS Code app</strong> to edit inside a container, look for standard <strong>Dev Container</strong> images or configurations rather than a &quot;headless VS Code&quot; image.</li>
+</ul>
+
+<hr>
+
+<h2><code>vscode-server</code> vs <code>code-server</code></h2>
+
+<p>Though similar in name, these are two different things, serving different workflows.</p>
+
+<h3>🔍 The Key Difference: Architecture, Not Just Name</h3>
+
+<ul>
+<li><strong><code>vscode-server</code> (Microsoft's)</strong>: This is the headless backend used by your <strong>local VS Code client</strong>. When you use the Remote-SSH or Dev Containers extensions, your local VS Code downloads this server onto the remote machine. It's designed to pair with the local UI you already have. You typically don't run it directly; it's managed by your local VS Code.</li>
+<li><strong><code>code-server</code> (Coder's)</strong>: This is a <strong>full, self-contained VS Code instance</strong> that runs on a remote server and serves its <strong>entire UI to your web browser</strong>. It's a fork of VS Code (specifically Code OSS) that has been modified to run headlessly and be accessed over HTTP .</li>
+</ul>
+
+<h3>🎯 Why Both Exist</h3>
+
+<p>The use cases are distinct:</p>
+
+<ul>
+<li><strong>You use <code>vscode-server</code> when</strong> you want to keep your <strong>local VS Code client</strong> and all its power (like GitHub Copilot and the full Microsoft Marketplace), but point it at code on a remote host .</li>
+<li><strong>You use <code>code-server</code> when</strong> you want to access a development environment from a <strong>web browser on any device</strong> without needing a local VS Code installation at all .</li>
+</ul>
+
+<h3>💡 A Crucial Tradeoff with <code>code-server</code></h3>
+
+<p>Because <code>code-server</code> is built on the open-source Code OSS foundation, it cannot use the official Microsoft extension marketplace. It relies on <strong>Open VSX</strong>, which is open but lacks some proprietary Microsoft extensions . This is exactly why you might see Docker images like <code>antiantiops/vscode-browser-docker</code>—they exist to run the <strong>official Microsoft VS Code Server</strong> (the same backend your local client uses) in a way that serves a browser UI, specifically to get around this limitation and retain access to Copilot and other Microsoft-exclusive tools .</p>
+
+<p>So, the container image you choose depends entirely on the client you want to use: <code>code-server</code> for a browser-based experience, or a standard development image (with the <code>vscode-server</code> being injected automatically) for your local VS Code client.</p>
+
+<p>It's hard to say definitively which workflow is more popular overall, because &quot;popularity&quot; depends on who you ask. <strong><code>vscode-server</code> (the native remote client) is the standard for professional developers, while <code>code-server</code> (the browser-based client) has a massive and highly visible open-source following.</strong></p>
+
+<p>Here is how the two break down in terms of adoption:</p>
+
+<h3>📊 The Case for <code>code-server</code> (Browser-Based)</h3>
+
+<p>If you judge by open-source metrics, <code>code-server</code> is incredibly popular:</p>
+
+<ul>
+<li><strong>Massive Community</strong>: It has over <strong>78,000 GitHub stars</strong> and is widely considered the &quot;definitive&quot; way to run VS Code in a browser .</li>
+<li><strong>Heavy Docker Usage</strong>: The official <code>codercom/code-server</code> Docker image has recorded over <strong>141 million downloads</strong>, indicating it is a go-to tool for self-hosted environments .</li>
+<li><strong>Coder's Positioning</strong>: Coder explicitly markets <code>code-server</code> as its solution for individual developers and open-source users, distinct from its enterprise platform .</li>
+</ul>
+
+<h3>💻 The Case for <code>vscode-server</code> (Local Client)</h3>
+
+<p>While <code>vscode-server</code> doesn't have a single &quot;star count&quot; (it's a bundled component of VS Code), its adoption is tied to the explosive growth of the Remote Development extension pack:</p>
+
+<ul>
+<li><strong>Professional Standard</strong>: For developers working with Remote-SSH, Dev Containers, or WSL, this is the native workflow. It avoids the extension limitations of the browser-based alternative .</li>
+<li><strong>The &quot;Best of Both Worlds&quot;</strong>: This setup is popular because it keeps the <strong>local UI performance</strong> while leveraging <strong>remote compute power</strong>, which is a common requirement in enterprise settings .</li>
+<li><strong>The Extension Gap</strong>: Many developers stick with the local client because <code>code-server</code> cannot easily use Microsoft's proprietary marketplace (meaning no native Copilot, etc.), whereas <code>vscode-server</code> has full access .</li>
+</ul>
+
+<h3>🎯 The Bottom Line</h3>
+
+<p>If you define popularity by <strong>GitHub stars and Docker pulls</strong>, the <strong>browser-based <code>code-server</code></strong> wins by a landslide. It is the dominant solution for people who want a self-hosted, accessible-from-anywhere IDE.</p>
+
+<p>However, if you define popularity by <strong>daily active usage among professional software engineers</strong>, the <strong>native <code>vscode-server</code> client</strong> is likely the winner. It is the &quot;default&quot; workflow for anyone using VS Code's Remote features for serious development, as <strong>it avoids the extension ecosystem compromises</strong> of the browser fork.</p>
+
+<hr>
+
+<h2>Provision the Tools</h2>
+
+<p>For Option 1 (editing directly inside the pod), here's a clear breakdown of what to install and where.</p>
+
+<h3>On Your Windows Machine</h3>
+
+<ul>
+<li><strong>VS Code</strong>: The editor itself.</li>
+
+<li><p><strong>VS Code Extensions</strong>: You'll need two key extensions.</p>
+
+<ul>
+<li><p><strong>Kubernetes</strong>: The official Microsoft extension (<code>ms-kubernetes-tools.vscode-kubernetes-tools</code>). It provides the cluster explorer and the &quot;Attach to VSCode&quot; command you'll use to connect to your pod .</p></li>
+
+<li><p><strong>Remote Development Pack</strong>: This bundle (<code>ms-vscode-remote.vscode-remote-extensionpack</code>) includes the &quot;Remote - Containers&quot; functionality needed for a smooth remote session .</p>
+
+<ul>
+<li><strong>Remote - SSH</strong> - Work with source code in any location by opening folders on a remote machine/VM using SSH. Supports x86_64, ARMv7l (AArch32), and ARMv8l (AArch64) glibc-based Linux, Windows 10/Server (1803+), and macOS 10.14+ (Mojave) SSH hosts.</li>
+<li><strong>Remote - Tunnels</strong> - Work with source code in any location by opening folders on a remote machine/VM using a VS Code Tunnel (rather than SSH).</li>
+<li><strong>Dev Containers</strong> - Work with a separate toolchain or container based application by opening any folder mounted into or inside a container.</li>
+<li><strong>WSL</strong> - Get a Linux-powered development experience from the comfort of Windows by opening any folder in the Windows Subsystem for Linux.</li>
+</ul></li>
+</ul></li>
+
+<li><p><strong>kubectl</strong>: The Kubernetes command-line tool. You need this on your <code>PATH</code> so VS Code can communicate with your cluster . The Kubernetes extension can sometimes install it for you if it's missing .</p>
+
+<pre><code class="language-batch">:: Install kubectl on Windows (match the WSL2 version)
+choco install kubernetes-cli --version=1.30.14
+kubectl version --client 
+MKLINK /J &quot;%USERPROFILE%\.kube&quot; &quot;%HOME%\.kube&quot;
+kubectl config view
+</code></pre></li>
+</ul>
+
+<h3>Inside Your Pod (Pre-requisites)</h3>
+
+<p>For VS Code to attach successfully, your pod needs a few things:</p>
+
+<ul>
+<li><strong>A Running Application</strong>: Your Go or Python app needs to be running with its debugger listening on a port.</li>
+<li><strong>The Debugger</strong>: For Go, this is <strong>Delve</strong> (<code>dlv</code>) running in headless mode. For Python, it's <strong>debugpy</strong>. Your Dockerfile should install and configure this.</li>
+<li><strong>Source Code</strong>: The source code must exist inside the pod's filesystem (e.g., at <code>/app</code>). This usually happens during the container image build. Remember, any edits you make directly to files inside the pod are <strong>ephemeral</strong> and will be lost if the pod restarts. You must commit and push changes to Git to save them.</li>
+</ul>
+
+<h3>How to Connect and Edit</h3>
+
+<p>Once the above is set up, the connection is straightforward:</p>
+
+<ol>
+<li>In VS Code, open the <strong>Kubernetes</strong> view.</li>
+<li>Find your running pod.</li>
+<li>Right-click the pod and select <strong>&quot;Attach to VSCode&quot;</strong> (or a similar option).</li>
+<li>A new VS Code window will open, connected to the pod. You can now browse and edit files directly on the pod's filesystem, and the integrated terminal will run commands inside the container.</li>
+</ol>
+
+<h3>Optional: Git Credentials via SSH Agent Forwarding</h3>
+
+<p>To pull or push to a private Git repo from <em>inside</em> the pod without copying your private key there, you can enable SSH agent forwarding on Windows :</p>
+
+<ol>
+<li>Open PowerShell as Administrator.</li>
+<li>Run: <code>Set-Service ssh-agent -StartupType Automatic</code></li>
+<li>Run: <code>Start-Service ssh-agent</code></li>
+<li>Add your key: <code>ssh-add $HOME/.ssh/your-private-key</code></li>
+</ol>
+
+<p>With the agent running, the pod's Git commands can use your local SSH keys securely.</p>
+
+<hr>
+
+<h1>CDE Setup (Alt)</h1>
+
+<p>Setup on an Amazon EC2 instance by installing Docker on a Linux instance
+and connecting via remote IDE extensions like VS Code Remote-SSH.</p>
+
+<h2>Step 1: Launch the EC2 Instance</h2>
+
+<ul>
+<li>Open the AWS Management Console and navigate to the EC2 dashboard.</li>
+<li>Click Launch Instance.</li>
+<li>Choose an AMI such as Ubuntu or Amazon Linux.</li>
+<li>Select an instance type (e.g., t3.medium or larger for development workloads).</li>
+<li>Configure your key pair (.pem) and set up a security group allowing SSH (port 22) and any specific application ports you need. [1]</li>
+</ul>
+
+<h2>Step 2: Install Docker and Docker Compose</h2>
+
+<p>Connect to your instance via SSH and run the following commands (for Ubuntu):</p>
+
+<pre><code class="language-bash">sudo apt update
+sudo apt install -y docker.io docker-compose-v2
+sudo usermod -aG docker $USER
+</code></pre>
+
+<h2>Step 3: Configure Your Development Container</h2>
+
+<p>Create a project directory on the EC2 instance:</p>
+
+<pre><code class="language-bash">mkdir ~/my-project &amp;&amp; cd ~/my-project
+</code></pre>
+
+<p>Add a <code>devcontainer.json</code> or <code>docker-compose.yml</code> file to define your required runtime environment, tools, and dependencies.</p>
+
+<h2>Step 4: Connect via Local IDE</h2>
+
+<ul>
+<li>Install the Remote - SSH extension in Visual Studio Code.</li>
+<li>Open the command palette (F1), select <strong>Remote-SSH: Connect to Host...</strong>, and enter your EC2 connection string (<code>ubuntu@your-ec2-public-ip</code>).</li>
+
+<li><p>Once connected, open your remote project folder and select <strong>Reopen in Container</strong> to run your full workspace inside the Docker container on the EC2 host.</p>
+
+<pre><code class="language-bash">sudo apt update
+sudo apt install -y docker.io docker-compose-v2
+sudo usermod -aG docker $USER
+</code></pre></li>
+</ul>
+ 
+    </main>
+
+    <script src="https://sempernow.github.io/refpages/sa/js/base.js"></script>
+    <script>
+        ;(function(o, undefined){
+            'use strict'
+            window.addEventListener('load', () => {
+                ;(() => {})//()
+                ;(() => {})//()
+                ;(() => { // FOO LAB
+                    const log = o.log('foo')
+                        ,main = o.css('MAIN')
+                    log('foo')
+                    o.toDOM(main, '<h1>TEST</h1>')
+                })//()
+            })
+        })( (typeof window !== 'undefined') 
+            && (window[__APP__] = window[__APP__] || {})
+                || (typeof global !== 'undefined') 
+                    && (global[__APP__] = global[__APP__] || {})
+        );
+    </script>
+</body>
+</html>

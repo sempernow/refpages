@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <title>TLS.h2</title>
+    <link rel="icon" href="https://sempernow.github.io/refpages/sa/favicon.png">
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/normalize.css">
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/main.css">
+    <!--
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/dev.css">
+    -->
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/hljs.github.min.css">
+    <style>
+
+    </style>
+    <script src="https://sempernow.github.io/refpages/sa/js/hl.min.js"></script>
+    <script>hljs.highlightAll()</script>
+</head>
+<body>
+    <main>
+        <h1>HTTP/2 v. TLS Compliance</h1>
+
+<h1>Q:</h1>
+
+<p>HTTP/2 requires one of two 128 bit ciphers. Though they may be FIPS compliant, they do not comply with security requirements of certain air-gap networks. Yet, Redhat openshift has a compliant solution.  What might it be?</p>
+
+<h1>A:</h1>
+
+<h2>The Problem</h2>
+
+<p><strong>RFC 7540 (HTTP/2)</strong> mandates that compliant implementations <em>must</em> support:</p>
+
+<ul>
+<li><code>TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256</code></li>
+<li><code>TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256</code></li>
+</ul>
+
+<p>These are FIPS 140-2/3 approved, but certain air-gapped/classified networks (e.g., those governed by CNSSP-15, CNSA 2.0, or DoD IL5/IL6 requirements) mandate <strong>256-bit minimum key strength</strong> across all negotiated ciphers — making even these FIPS-approved 128-bit ciphers non-compliant with the network's ATO.</p>
+
+<hr>
+
+<h2>Red Hat's Solution: TLS 1.3 + HTTP/2 via ALPN</h2>
+
+<h3>Data Plane</h3>
+
+<p>OpenShift's answer is to use <strong>TLS 1.3 as the minimum protocol version</strong>,
+configured via its <strong>IngressController TLS security profile</strong>.</p>
+
+<p>Here's why this resolves the issue:</p>
+
+<ul>
+<li><strong>RFC 7540 Section 9.2</strong> cipher requirements apply specifically to TLS 1.2 negotiation. When TLS 1.3 is used, the HTTP/2 mandatory cipher clause is effectively superseded.</li>
+<li>TLS 1.3's cipher suite model is fundamentally different — cipher suites are decoupled from key exchange, and the mandatory suites (<code>TLS_AES_256_GCM_SHA384</code>, <code>TLS_CHACHA20_POLY1305_SHA256</code>) can satisfy 256-bit requirements.</li>
+<li>HTTP/2 is still negotiated via <strong>ALPN</strong> (<code>h2</code>) within the TLS 1.3 handshake — you get HTTP/2 multiplexing without ever touching the RFC 7540-mandated 128-bit ciphers.</li>
+</ul>
+
+<h4>OpenShift Configuration</h4>
+
+<pre><code class="language-yaml">apiVersion: operator.openshift.io/v1
+kind: IngressController
+metadata:
+  name: default
+  namespace: openshift-ingress-operator
+spec:
+  tlsSecurityProfile:
+    type: Custom
+    custom:
+      minTLSVersion: VersionTLS13
+      ciphers:
+        - TLS_AES_256_GCM_SHA384
+        - TLS_CHACHA20_POLY1305_SHA256
+</code></pre>
+
+<p>With <code>minTLSVersion: VersionTLS13</code>, the HAProxy-based ingress will only negotiate TLS 1.3, and the RFC 7540 §9.2.2 cipher mandate becomes a non-issue since it's scoped to TLS 1.2 behavior.</p>
+
+<h3>Control Plane</h3>
+
+<h4>The Core Problem</h4>
+
+<p>Go's <code>crypto/tls</code> package <strong>hardcodes TLS 1.3 cipher suites</strong> and explicitly ignores any cipher preference configuration for TLS 1.3:</p>
+
+<pre><code class="language-go">// From Go stdlib - you cannot influence these
+var defaultCipherSuitesTLS13 = []uint16{
+    tls.TLS_AES_128_GCM_SHA256,      // ← non-compliant, cannot remove
+    tls.TLS_AES_256_GCM_SHA384,
+    tls.TLS_CHACHA20_POLY1305_SHA256,
+}
+</code></pre>
+
+<p>Setting <code>tls.Config.CipherSuites</code> <strong>has no effect on TLS 1.3</strong> — it's documented and intentional upstream. Every OpenShift control plane component (kube-apiserver, etcd, controller-manager, scheduler, OAuth server, etc.) is a Go binary that hits this wall.</p>
+
+<hr>
+
+<h4>Red Hat's Solution: <code>golang-fips</code> + RHEL Crypto Policies</h4>
+
+<p>Red Hat ships a <strong>forked Go toolchain</strong> — <a href="https://github.com/golang-fips/go"><code>golang-fips</code></a> — which replaces the standard <code>crypto/tls</code> and <code>crypto/internal</code> packages with a <strong>CGo bridge to the system OpenSSL library</strong>.</p>
+
+<h4>How it works:</h4>
+
+<pre><code>Standard Go:    crypto/tls → Go native crypto (no TLS 1.3 cipher control)
+
+Red Hat Go:     crypto/tls → golang-fips shim → CGo → libssl/libcrypto (OpenSSL)
+                                                           ↑
+                                              SSL_CTX_set_ciphersuites()
+                                              now works for TLS 1.3
+</code></pre>
+
+<p>Because OpenSSL <strong>does</strong> expose TLS 1.3 cipher suite selection (<code>SSL_CTX_set_ciphersuites</code> as distinct from <code>SSL_CTX_set_cipher_list</code>), the restriction becomes possible.</p>
+
+<hr>
+
+<h4>The Enforcement Mechanism: RHEL System-Wide Crypto Policies</h4>
+
+<p>Since the Go binaries now <strong>delegate to OpenSSL</strong>,
+they inherit the <strong>RHEL crypto policy</strong> framework:</p>
+
+<pre><code class="language-bash"># View current policy
+update-crypto-policies --show
+
+# The relevant knob for your scenario
+update-crypto-policies --set FIPS
+</code></pre>
+
+<p>But stock <code>FIPS</code> policy still permits <code>AES-128</code>. You need a <strong>policy module</strong> to further restrict:</p>
+
+<pre><code class="language-ini"># /etc/crypto-policies/policies/modules/NO-AES128-TLS13.pmod
+cipher@TLS = -AES-128-GCM
+</code></pre>
+
+<pre><code class="language-bash">update-crypto-policies --set FIPS:NO-AES128-TLS13
+</code></pre>
+
+<p>Because OpenShift control plane components on RHEL in FIPS mode are built with <code>golang-fips</code>,
+they <strong>respect this policy automatically</strong> — <strong><em>no per-component configuration needed</em></strong>.</p>
+
+<hr>
+
+<h4>The Chain of Trust</h4>
+
+<pre><code>RHEL crypto-policies (NO-AES128 module)
+        ↓
+system OpenSSL (libssl / libcrypto)
+        ↓
+golang-fips CGo bridge
+        ↓
+OpenShift control plane binaries
+(kube-apiserver, etcd, oauth-server, etc.)
+        ↓
+TLS 1.3 negotiation excludes TLS_AES_128_GCM_SHA256
+</code></pre>
+
+<hr>
+
+<h4>Key Distinction from Upstream Kubernetes</h4>
+
+<p>Upstream <code>kube-apiserver</code> built with standard Go toolchain: <strong>cannot</strong> restrict TLS 1.3 ciphers
+- the <code>--tls-cipher-suites</code> flag is explicitly documented as having no effect on TLS 1.3.</p>
+
+<p>Red Hat OpenShift's <code>kube-apiserver</code> binary: <strong>can</strong>, because it's compiled with <code>golang-fips</code> against RHEL's OpenSSL, making it a fundamentally different binary despite identical source code.</p>
+
+<p>This is also why <strong>RHEL FIPS mode must be enabled at the OS level before OpenShift installation</strong>
+— the crypto policy and OpenSSL FIPS provider need to be active before the Go runtime initializes,
+as <code>golang-fips</code> checks FIPS mode status at startup and will refuse to run non-FIPS primitives.</p>
+
+<hr>
+
+<h4>Summary</h4>
+
+<table>
+<thead>
+<tr>
+<th>Layer</th>
+<th>Issue</th>
+<th>Resolution</th>
+</tr>
+</thead>
+
+<tbody>
+<tr>
+<td>RFC 7540</td>
+<td>Mandates 128-bit GCM cipher support</td>
+<td>Only applies to TLS 1.2 negotiation</td>
+</tr>
+
+<tr>
+<td>TLS 1.3</td>
+<td>No mandatory weak ciphers; 256-bit suites available</td>
+<td>Used exclusively via <code>minTLSVersion: VersionTLS13</code></td>
+</tr>
+
+<tr>
+<td>ALPN</td>
+<td>HTTP/2 protocol negotiation</td>
+<td>Unaffected; <code>h2</code> still advertised and negotiated</td>
+</tr>
+
+<tr>
+<td>Air-gap policy</td>
+<td>256-bit minimum cipher enforcement</td>
+<td>Satisfied by TLS 1.3-only cipher set</td>
+</tr>
+</tbody>
+</table>
+
+<p>This is also why <strong>RFC 9113</strong> (the HTTP/2 update) <strong><em>relaxed the TLS 1.2 cipher requirements</em></strong>
+— the assumption being that TLS 1.3 adoption would render the original §9.2 constraints increasingly academic.</p>
+
+<hr>
+
+<!-- 
+
+… ⋮ ︙ • ● – — ™ ® © ± ° ¹ ² ³ ¼ ½ ¾ ÷ × ₽ € ¥ £ ¢ ¤ ♻ ⚐ ⚑ ✪ ❤  \ufe0f
+☢ ☣ ☠ ¦ ¶ § † ‡ ß µ Ø ƒ Δ ☡ ☈ ☧ ☩ ✚ ☨ ☦ ☓ ♰ ♱ ✖  ☘  웃 𝐀𝐏𝐏 🡸 🡺 ➔
+ℹ️ ⚠️ ✅ ⌛ 🚀 🚧 🛠️ 🔧 🔍 🧪 👈 ⚡ ❌ 💡 🔒 📊 📈 🧩 📦 🥇 ✨️ 🔚
+
+# Markdown Cheatsheet
+
+[Markdown Cheatsheet](https://github.com/adam-p/markdown-here/wiki/Markdown-Cheatsheet "Wiki @ GitHub")
+
+# README HyperLink
+
+README ([MD](__PATH__/README.md)|[HTML](__PATH__/README.html)) 
+
+# Bookmark
+
+- Target
+<a name="foo"></a>
+
+- Reference
+[Foo](#foo)
+
+-->
+ 
+    </main>
+
+    <script src="https://sempernow.github.io/refpages/sa/js/base.js"></script>
+    <script>
+        ;(function(o, undefined){
+            'use strict'
+            window.addEventListener('load', () => {
+                ;(() => {})//()
+                ;(() => {})//()
+                ;(() => { // FOO LAB
+                    const log = o.log('foo')
+                        ,main = o.css('MAIN')
+                    log('foo')
+                    o.toDOM(main, '<h1>TEST</h1>')
+                })//()
+            })
+        })( (typeof window !== 'undefined') 
+            && (window[__APP__] = window[__APP__] || {})
+                || (typeof global !== 'undefined') 
+                    && (global[__APP__] = global[__APP__] || {})
+        );
+    </script>
+</body>
+</html>

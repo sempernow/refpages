@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <title>Linux.on.Lenovo.laptop</title>
+    <link rel="icon" href="https://sempernow.github.io/refpages/sa/favicon.png">
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/normalize.css">
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/main.css">
+    <!--
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/dev.css">
+    -->
+    <link rel="stylesheet" href="https://sempernow.github.io/refpages/sa/css/hljs.github.min.css">
+    <style>
+
+    </style>
+    <script src="https://sempernow.github.io/refpages/sa/js/hl.min.js"></script>
+    <script>hljs.highlightAll()</script>
+</head>
+<body>
+    <main>
+        <h1>Linux on Lenovo's Cheaper Laptops</h1>
+
+<ul>
+<li><strong>V series</strong> : Budget Small-business</li>
+<li><strong>IdeaPad</strong> : Consumers / Students</li>
+</ul>
+
+<p>Yes, you can install Linux on a cheap-class Lenovo laptop, and it will often run much faster than Windows.
+Great lightweight choices include Linux Mint, Zorin OS Lite, and Lubuntu.</p>
+
+<h2>Why Cheap Lenovos Work Well with Linux</h2>
+
+<ul>
+<li>Driver Support: Most basic hardware like keyboards, touchpads, and screens work right after installation.</li>
+<li>Low System Demands: Linux uses less memory and processor power than modern versions of Windows, breathing new life into low-cost or older hardware.</li>
+<li>Community Help: Beginner-friendly versions have large online groups to help you solve problems.</li>
+</ul>
+
+<h2>Best Lightweight Options</h2>
+
+<ul>
+<li>Linux Mint (XFCE or Cinnamon Edition): Very easy for beginners coming from Windows.</li>
+<li>Zorin OS Lite: Designed specifically to look nice and run fast on low-end computers.</li>
+<li>Lubuntu: Built for minimal memory usage, perfect for extremely weak or older machines.</li>
+</ul>
+
+<hr>
+
+<h1>Known Issues : BIOS Config Required</h1>
+
+<p>While budget Lenovo laptops (like the IdeaPad 1, IdeaPad 3, or Lenovo V series) run Linux beautifully once configured, getting them initially installed and fully functional frequently requires dealing with a few specific hardware and BIOS quirks.</p>
+
+<p>The most common &quot;extra work&quot; issues you likely remember include:</p>
+
+<h2>1. The Installer Cannot See the Hard Drive (Storage Mode)</h2>
+
+<ul>
+<li><strong>Issue</strong>: Many cheap Lenovo laptops ship with the storage controller configured to RAID or Intel RST mode instead of standard AHCI. When you boot the Linux installer, your hard drive or SSD won't show up at all.</li>
+<li><strong>Fix</strong>: You have to enter the BIOS configuration (usually by pressing F2 right when turning it on) and change the storage configuration from RAID to AHCI.</li>
+</ul>
+
+<h2>2. Missing or Disconnecting Wi-Fi (Realtek Chips)</h2>
+
+<ul>
+<li><strong>Issue</strong>: To keep retail costs low, budget Lenovo laptops frequently switch between Wi-Fi manufacturers, often utilizing cheaper Realtek chipsets (like the RTL8852BE or RTL8852CE) instead of highly compatible Intel ones. Older Linux kernels do not recognize these out of the box, or they suffer from severe drops and random disconnections.</li>
+<li><strong>Fix</strong>: You may need to temporarily connect via an Ethernet cable or use USB tethering from your smartphone to download and install community-made Wi-Fi drivers from GitHub. Alternatively, using a distro with a highly modern kernel (like the Linux Mint &quot;EDGE&quot; Edition or a clean install of Ubuntu 24.04+) usually includes the driver natively.</li>
+</ul>
+
+<h2>3. eMMC Storage Boot Failures</h2>
+
+<ul>
+<li><strong>Issue</strong>: The absolute cheapest Lenovo configurations use eMMC memory (the same storage type found in smartphones) instead of a traditional SSD. Standard Linux bootloaders sometimes struggle to write partition tables correctly to eMMC chips.</li>
+<li><strong>Fix</strong>: You must ensure Windows Fast Startup is completely disabled inside Windows before formatting. In severe cases, you have to toggle the BIOS boot priority specifically to Legacy/CSM support instead of UEFI to get the eMMC drive to properly boot the new OS.</li>
+</ul>
+
+<h2>4. Touchpad or Function Keys Not Working</h2>
+
+<ul>
+<li><strong>Issue</strong>: Lenovo sometimes uses proprietary I2C controllers for budget laptop trackpads, causing the cursor to freeze or fail to register entirely on older Linux builds.</li>
+<li><strong>Fix</strong>: This usually requires adding a specific boot parameter (like pci=nocrs or i8042.nopnp) to your system's GRUB loading configuration file.</li>
+</ul>
+
+<hr>
+
+<p>The fixes are very manageable once you know the exact steps.
+Most of these tweaks only take a few minutes in your laptop's settings menu.</p>
+
+<h2>📋 The Pre-Install Checklist</h2>
+
+<ul>
+<li>Back Up Data: Copy important files to a USB drive or cloud storage. The installation will erase the drive.</li>
+<li>Disable Fast Startup: Open Windows Control Panel, go to Power Options, and turn off &quot;Fast Startup&quot; so Linux can access the drive.</li>
+<li>Get a USB Drive: You need a blank USB flash drive with at least 8 GB of space.</li>
+</ul>
+
+<h2>🛠️ Step-by-Step Fixes## Step 1: Change Storage to AHCI (If the Installer Can't See Your Drive)</h2>
+
+<ol>
+<li>Turn off your Lenovo completely.</li>
+<li>Turn it on and immediately tap F2 repeatedly until the BIOS screen appears.</li>
+<li>Use the arrow keys to find Configuration or Storage.</li>
+<li>Change SATA Controller Mode (or Intel VMD/RST) from RAID to AHCI.</li>
+<li>Press F10 to save and exit.</li>
+</ol>
+
+<h2>Step 2: Disable Secure Boot (If the USB Won't Boot)</h2>
+
+<ol>
+<li>Enter the BIOS again using F2.</li>
+<li>Go to the Security or Boot tab.</li>
+<li>Find Secure Boot and change it to Disabled.</li>
+<li>Press F10 to save and exit.</li>
+</ol>
+
+<h2>Step 3: Flash the Linux USB</h2>
+
+<ol>
+<li>Download your preferred Linux version (like Linux Mint) on a working computer.</li>
+<li>Download a free tool called BalenaEtcher or Rufus.</li>
+<li>Plug in your USB drive, open the tool, select your downloaded Linux file, and click Flash.</li>
+</ol>
+
+<h2>Step 4: Boot and Install</h2>
+
+<ol>
+<li>Plug the flashed USB into your cheap Lenovo.</li>
+<li>Turn it on and immediately tap F12 repeatedly to open the Boot Menu.</li>
+<li>Select your USB drive from the list.</li>
+<li>Test the system in &quot;Live Mode.&quot; If the Wi-Fi and touchpad work, click Install Linux on the desktop!</li>
+</ol>
+
+<!-- 
+
+… ⋮ ︙ • ● – — ™ ® © ± ° ¹ ² ³ ¼ ½ ¾ ÷ × ₽ € ¥ £ ¢ ¤ ♻ ⚐ ⚑ ✪ ❤  \ufe0f
+☢ ☣ ☠ ¦ ¶ § † ‡ ß µ Ø ƒ Δ ☡ ☈ ☧ ☩ ✚ ☨ ☦ ☓ ♰ ♱ ✖  ☘  웃 𝐀𝐏𝐏 🡸 🡺 ➔
+ℹ️ ⚠️ ✅ ⌛ 🚀 🚧 🛠️ 🔧 🔍 🧪 👈 ⚡ ❌ 💡 🔒 📊 📈 🧩 📦 🥇 ✨️ 🔚
+
+# Markdown Cheatsheet
+
+[Markdown Cheatsheet](https://github.com/adam-p/markdown-here/wiki/Markdown-Cheatsheet "Wiki @ GitHub")
+
+# README HyperLink
+
+README ([MD](__PATH__/README.md)|[HTML](__PATH__/README.html)) 
+
+# Bookmark
+
+- Target
+<a name="foo"></a>
+
+- Reference
+[Foo](#foo)
+
+-->
+ 
+    </main>
+
+    <script src="https://sempernow.github.io/refpages/sa/js/base.js"></script>
+    <script>
+        ;(function(o, undefined){
+            'use strict'
+            window.addEventListener('load', () => {
+                ;(() => {})//()
+                ;(() => {})//()
+                ;(() => { // FOO LAB
+                    const log = o.log('foo')
+                        ,main = o.css('MAIN')
+                    log('foo')
+                    o.toDOM(main, '<h1>TEST</h1>')
+                })//()
+            })
+        })( (typeof window !== 'undefined') 
+            && (window[__APP__] = window[__APP__] || {})
+                || (typeof global !== 'undefined') 
+                    && (global[__APP__] = global[__APP__] || {})
+        );
+    </script>
+</body>
+</html>
