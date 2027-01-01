@@ -490,9 +490,9 @@ exit
                      # as if ...
                      cat {contents of ARCHIVE}
                 
-        # extract all .7z and .zip archs, full depth dirs, and del archive files 
+        # extract all .7z and .zip archs, full depth of PWD, and del those archive files 
         find . \( -iname '*.7z' -or -iname '*.zip' \) -execdir bash -c '/bin/7z x -bd -y "${0}" -o"${0%.*}";rm -f "${0}"' '{}' \;
-        
+
         cpio # create/extact archive of files
         ls |cpio -o > ../arch_name.cpio # create per ls
         find . -name "*.zip" |cpio -o > ../all_zips.cpio # create per find filter
@@ -966,30 +966,44 @@ exit
         find /abs/path  # Specify top-level search by ABSOLUTE path
         find ./rel/path # Specify top-level search per RELATIVE path
 
-        find . -ipath '*/new */foo bar.txt' # case insensitive path search within PWD & below
-        find . -iname 'foo*'                # print ./fname.ext; 1 per line; all foo*
-        
-        find "$dir" -iname "foo*bar"        # find all @ subdirs within $dir & below
-        find . -name "[a-m]*.*"             # find per globbing
-        find . -size +5M                    # find files bigger than 5MB
-        find . -type l                      # find symbolic links (symlinks); regular files (f); dirs (d)
-
         # Set depth of search 
             find -mindepth 1 -maxdepth 1  # PWD only; files & folders
             find -mindepth 2 -maxdepth 2  # 1st-child only; files and folders
-
         # Follow SYMLINKs, else not.
-            find -L "$DIR" -iname 'foo*'  
+            find -L "$DIR" ...
 
-        # Exclude set of FNAMEs
+        # MATCH ...
+            find . -ipath '*/new */foo bar.txt' # case insensitive path search within PWD & below
+            find . -iname 'foo*'                # print ./fname.ext; 1 per line; all foo*
+            find "$dir" -iname "foo*bar"        # find all @ subdirs within $dir & below
+            find . -name "[a-m]*.*"             # find per globbing
+            find . -size +5M                    # find files bigger than 5MB
+            find . -type l                      # find symbolic links (symlinks); regular files (f); dirs (d)
+
+        # MATCH any char(s) declared in [...]
+            find . -type f -name '*[&,()]*'                 # Glob (prefer) : portable, fast and readabe"
+            find . -type f  -regex '.*/[^/]*[&,()][^/]*'    # RegEx : Full-path matching, repetition, quantifiers, ...
+            
+            # Glob v. RegEx
+            find . -type f -name 'aFiLe_[0-9][0-9][0-9][0-9].txt'                       # Glob 
+            find . -type f -regextype posix-extended -regex '.*/aFiLe_[0-9]{4}\.txt'    # RegEx 
+
+        # Exclude all "* [s].7z" from match of all *.7z and *.zip files
             find . -type f ! -iname '*\[s\].7z' \( -iname '*.7z' -or -iname '*.zip' \) 
         
-        # Exclude set of specific FNAMEs and/or PATHs : DO NOT MIX `-or` with `!`
+        # Exclude via OR logic on FNAMEs and/or PATHs : DO NOT MIX `-or` with `!`
             find . -name 'REF.*' -or -iname '*.lnk' -or -iname '*.xyz' -not -path '*/.git/*' ... 
             find . -name 'REF.*' ! -iname '*.lnk' ! -iname '*.xyz' ! -path '*/.git/*' ... # Equivalent
 
             # E.g., find all *.md OR *.txt larger than 100 KB 
             find . -type f  \( -iname '*.html' -or -iname '*.txt' \) -size +100k -printf "%k [%s] %p\n"
+
+        # When are parens necessary? 
+            # Without parens: matches *.7z anywhere, OR *.zip only in ./archives
+            find . -iname '*.7z' -or -iname '*.zip' -path './archives/*'
+
+            # With parens: matches *.7z OR *.zip, AND only in ./archives
+            find . \( -iname '*.7z' -or -iname '*.zip' \) -path './archives/*'
 
         # RUN COMMANDS against the resulting list
             #  DELIMITERs `;` or `+` : they must be either ESCAPED or QUOTED : `\;` OR `';'`
